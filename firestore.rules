@@ -1,0 +1,240 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model
+// ===============================================================
+//
+// Collection: /transactions/{docId}
+// Document ID: {ownerId}_{safeTxId} (scoped to owner UID prefix + '_', size <= 220)
+// Fields:
+//   - id: string (required, immutable on update, size 1..100) - deterministic transaction ID
+//   - ownerId: string (required, immutable on update, size 1..128, == request.auth.uid) - owner UID
+//   - categoryId: string (required, enum: food | transport | shopping | entertainment | other)
+//   - merchant: string (required, size 1..60) - merchant display name
+//   - amount: number (required, > 0 and <= 100000000) - expense amount in HKD
+//   - payment: string (required, size 1..60) - payment method label
+//   - date: string (required, size == 10, format YYYY-MM-DD) - expense calendar date
+//   - note: string (required, size 0..200) - optional memo (empty string when unset)
+//   - updatedAt: timestamp (required) - last modification timestamp
+//
+// Collection: /inbox_transactions/{docId}
+// Document ID: {docId} (server/IAM-queued pending transaction ID)
+// Fields:
+//   - id: string (required, size 1..100)
+//   - recipientEmail: string (required, size <= 254) - verified Google account email of recipient
+//   - categoryId: string (required, enum: food | transport | shopping | entertainment | other)
+//   - merchant: string (required, size 1..60)
+//   - amount: number (required, > 0 and <= 100000000)
+//   - payment: string (required, size 1..60)
+//   - date: string (required, size == 10, format YYYY-MM-DD)
+//   - note: string (required, size 0..200)
+//   - createdAt: timestamp (required)
+//
+// Collection: /merchant_configs/{userId}
+// Document ID: {userId} (Firebase Auth UID of the owner)
+// Fields:
+//   - ownerId: string (required, immutable on update, size 1..128, == userId)
+//   - food: list<string> (required, <= 50 items, each item size 1..60)
+//   - transport: list<string> (required, <= 50 items, each item size 1..60)
+//   - shopping: list<string> (required, <= 50 items, each item size 1..60)
+//   - entertainment: list<string> (required, <= 50 items, each item size 1..60)
+//   - other: list<string> (required, <= 50 items, each item size 1..60)
+//   - lastPay: string (required, size 1..60) - last selected payment method
+//   - updatedAt: timestamp (required) - last modification timestamp
+//
+// ===============================================================
+// Access Matrix
+// ===============================================================
+//
+// - /transactions/{docId}:
+//     list:   authenticated owner (resource.data.ownerId == request.auth.uid)
+//     get:    authenticated owner of existing doc (resource.data.ownerId == request.auth.uid)
+//             or owner-scoped non-existent docId (isUserScopedTxDocId(docId, request.auth.uid))
+//     create: authenticated owner with owner-scoped docId ({uid}_{txId}) + ownerId == request.auth.uid + isValidTransaction
+//     update: authenticated owner of existing doc with owner-scoped docId, immutable ['ownerId', 'id'] + isValidTransaction
+//     delete: authenticated owner of existing doc (resource.data.ownerId == request.auth.uid)
+//             or offline-queued delete of non-existent owner-scoped docId (isUserScopedTxDocId(docId, request.auth.uid))
+//
+// - /inbox_transactions/{docId}:
+//     list:   authenticated user with verified email claim matching resource.data.recipientEmail
+//     get:    authenticated user with verified email claim matching existing resource.data.recipientEmail
+//     create: denied to all clients (server/IAM Admin SDK only)
+//     update: denied to all clients (server/IAM Admin SDK only)
+//     delete: authenticated user with verified email claim matching existing resource.data.recipientEmail
+//
+// - /merchant_configs/{userId}:
+//     get, list: authenticated owner (request.auth.uid == userId)
+//     create:    authenticated owner (request.auth.uid == userId && ownerId == userId) + isValidMerchantConfig
+//     update:    authenticated owner of existing doc (request.auth.uid == userId), immutable ['ownerId'] + isValidMerchantConfig
+//     delete:    authenticated owner (request.auth.uid == userId)
+//
+// - All other paths: denied by default.
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function hasVerifiedEmail() {
+      return isAuthenticated()
+        && request.auth.token.get('email_verified', false) == true
+        && ('email' in request.auth.token)
+        && request.auth.token.email is string
+        && request.auth.token.email.size() > 0;
+    }
+
+    function isUserScopedTxDocId(docId, uid) {
+      return docId.size() > uid.size() + 1
+        && docId.size() <= 220
+        && docId[0:uid.size() + 1] == uid + '_';
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidCategory(categoryId) {
+      return categoryId is string
+        && categoryId in ['food', 'transport', 'shopping', 'entertainment', 'other'];
+    }
+
+    function isValidDateString(dateStr) {
+      return dateStr is string
+        && dateStr.size() == 10
+        && dateStr.matches("^\\d{4}-\\d{2}-\\d{2}$");
+    }
+
+    function isValidMerchantList(items) {
+      return items is list
+        && items.size() <= 50
+        && (items.size() == 0 || (
+          isValidString(items[0], 1, 60)
+          && isValidString(items[items.size() - 1], 1, 60)
+          && items.join('').size() >= items.size()
+          && items.join('').size() <= items.size() * 60
+          && items.join('').size() <= 3000
+        ));
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+
+    function isValidTransaction(data) {
+      return hasRequiredFields(['id', 'ownerId', 'categoryId', 'merchant', 'amount', 'payment', 'date', 'note', 'updatedAt'])
+        && hasOnlyAllowedFields(['id', 'ownerId', 'categoryId', 'merchant', 'amount', 'payment', 'date', 'note', 'updatedAt'])
+        && isValidString(data.id, 1, 100)
+        && isValidString(data.ownerId, 1, 128)
+        && isValidCategory(data.categoryId)
+        && isValidString(data.merchant, 1, 60)
+        && data.amount is number
+        && data.amount > 0
+        && data.amount <= 100000000
+        && isValidString(data.payment, 1, 60)
+        && isValidDateString(data.date)
+        && isValidString(data.note, 0, 200)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMerchantConfig(data) {
+      return hasRequiredFields(['ownerId', 'food', 'transport', 'shopping', 'entertainment', 'other', 'lastPay', 'updatedAt'])
+        && hasOnlyAllowedFields(['ownerId', 'food', 'transport', 'shopping', 'entertainment', 'other', 'lastPay', 'updatedAt'])
+        && isValidString(data.ownerId, 1, 128)
+        && isValidMerchantList(data.food)
+        && isValidMerchantList(data.transport)
+        && isValidMerchantList(data.shopping)
+        && isValidMerchantList(data.entertainment)
+        && isValidMerchantList(data.other)
+        && isValidString(data.lastPay, 1, 60)
+        && data.updatedAt is timestamp;
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    match /transactions/{docId} {
+      allow list: if isAuthenticated()
+        && resource.data.ownerId == request.auth.uid;
+
+      allow get: if isAuthenticated()
+        && (
+          (resource != null && resource.data.ownerId == request.auth.uid)
+          || (resource == null && isUserScopedTxDocId(docId, request.auth.uid))
+        );
+
+      allow create: if isAuthenticated()
+        && isUserScopedTxDocId(docId, request.auth.uid)
+        && request.resource.data.ownerId == request.auth.uid
+        && isValidTransaction(request.resource.data);
+
+      allow update: if isAuthenticated()
+        && resource != null
+        && resource.data.ownerId == request.auth.uid
+        && isUserScopedTxDocId(docId, request.auth.uid)
+        && areImmutableFieldsUnchanged(['ownerId', 'id'])
+        && isValidTransaction(request.resource.data);
+
+      allow delete: if isAuthenticated()
+        && (
+          (resource != null && resource.data.ownerId == request.auth.uid)
+          || (resource == null && isUserScopedTxDocId(docId, request.auth.uid))
+        );
+    }
+
+    match /inbox_transactions/{docId} {
+      allow list: if hasVerifiedEmail()
+        && resource.data.recipientEmail == request.auth.token.email;
+
+      allow get, delete: if hasVerifiedEmail()
+        && resource != null
+        && ('recipientEmail' in resource.data)
+        && resource.data.recipientEmail == request.auth.token.email;
+
+      allow create, update: if false;
+    }
+
+    match /merchant_configs/{userId} {
+      allow get, list: if isOwner(userId);
+
+      allow create: if isOwner(userId)
+        && request.resource.data.ownerId == userId
+        && isValidMerchantConfig(request.resource.data);
+
+      allow update: if isOwner(userId)
+        && resource != null
+        && request.resource.data.ownerId == userId
+        && areImmutableFieldsUnchanged(['ownerId'])
+        && isValidMerchantConfig(request.resource.data);
+
+      allow delete: if isOwner(userId);
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

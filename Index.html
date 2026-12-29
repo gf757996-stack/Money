@@ -92,6 +92,7 @@
       display: flex;
       justify-content: space-between;
       align-items: flex-end;
+      gap: 12px;
     }
 
     .summary-main .label {
@@ -111,12 +112,16 @@
 
     .summary-sub {
       text-align: right;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 6px;
     }
 
     .summary-sub .label {
       font-size: 11px;
       color: var(--text-secondary);
-      margin-bottom: 3px;
+      margin-bottom: 2px;
     }
 
     .summary-sub .amount {
@@ -124,6 +129,100 @@
       font-weight: 600;
       color: var(--teal);
       font-variant-numeric: tabular-nums;
+    }
+
+    /* Cloud Sync Pill & Banner */
+    .sync-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(10, 132, 255, 0.35);
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: opacity 0.15s ease, transform 0.1s ease;
+    }
+
+    .sync-pill:active {
+      transform: scale(0.96);
+    }
+
+    .sync-pill.synced {
+      background: rgba(48, 209, 88, 0.14);
+      border-color: rgba(48, 209, 88, 0.32);
+      color: var(--green);
+    }
+
+    .sync-pill.syncing {
+      background: rgba(255, 159, 10, 0.14);
+      border-color: rgba(255, 159, 10, 0.32);
+      color: var(--orange);
+    }
+
+    .sync-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: currentColor;
+      flex-shrink: 0;
+    }
+
+    .auth-fallback-banner {
+      display: none;
+      margin-bottom: 10px;
+      padding: 10px 14px;
+      border-radius: 14px;
+      background: rgba(10, 132, 255, 0.16);
+      border: 1px solid rgba(10, 132, 255, 0.38);
+      font-size: 12px;
+      color: var(--text);
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .auth-fallback-banner.visible {
+      display: flex;
+    }
+
+    .auth-fallback-banner a {
+      color: var(--teal);
+      font-weight: 700;
+      text-decoration: underline;
+      white-space: nowrap;
+    }
+
+    .toast-banner {
+      position: fixed;
+      top: calc(var(--safe-top) + 10px);
+      left: 50%;
+      transform: translate(-50%, -20px);
+      background: rgba(28, 28, 30, 0.94);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid var(--border-strong);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 600;
+      padding: 9px 16px;
+      border-radius: 999px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.22s ease, transform 0.22s ease;
+      z-index: 100;
+      white-space: nowrap;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+    }
+
+    .toast-banner.show {
+      opacity: 1;
+      transform: translate(-50%, 0);
     }
 
     /* Recent Transactions List */
@@ -839,6 +938,17 @@
       cursor: pointer;
     }
 
+    .btn-cloud {
+      background: rgba(48, 209, 88, 0.14);
+      border: 1px solid rgba(48, 209, 88, 0.32);
+      color: var(--green);
+      padding: 13px;
+      border-radius: 16px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
     .btn-clear {
       background: rgba(255, 69, 58, 0.12);
       border: 1px solid rgba(255, 69, 58, 0.25);
@@ -929,17 +1039,30 @@
 </head>
 <body>
 
+<div id="toast-banner" class="toast-banner" role="status" aria-live="polite"></div>
+
 <div class="app-shell">
   <!-- PAGE 1: HOME -->
   <div id="page-home" class="page active">
+    <div id="auth-fallback-banner" class="auth-fallback-banner" role="alert">
+      <span>彈出視窗受阻，請於獨立瀏覽器完成登入：</span>
+      <a id="open-browser-signin-link" href="#" target="_blank" rel="noopener noreferrer">Open in Browser to Sign In</a>
+    </div>
+
     <div class="glass-card summary-card">
       <div class="summary-main">
         <div class="label" id="home-month-label">本月總支出</div>
         <div class="amount" id="month-total">$0</div>
       </div>
       <div class="summary-sub">
-        <div class="label">今日支出</div>
-        <div class="amount" id="today-total">$0</div>
+        <button type="button" class="sync-pill" id="sync-pill-btn" title="Google 雲端即時同步">
+          <span class="sync-dot"></span>
+          <span id="sync-pill-text">雲端同步</span>
+        </button>
+        <div>
+          <div class="label">今日支出</div>
+          <div class="amount" id="today-total">$0</div>
+        </div>
       </div>
     </div>
 
@@ -1061,6 +1184,15 @@
 </div>
 
 <script>
+  // Normalize 127.0.0.1 to localhost for Firebase Auth domain pre-authorization
+  (function enforceLocalhostForAuth() {
+    const currentUrl = new URL(window.location.href);
+    if (currentUrl.hostname === '127.0.0.1') {
+      currentUrl.hostname = 'localhost';
+      window.location.replace(currentUrl.toString());
+    }
+  })();
+
   // Setup PWA Icon & Manifest dynamically
   (function setupPWA() {
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="112" fill="#000000"/><circle cx="256" cy="256" r="170" fill="#0a84ff" fill-opacity="0.2"/><text x="256" y="315" font-size="210" text-anchor="middle" fill="#ffffff" font-family="-apple-system, sans-serif" font-weight="bold">$</text></svg>`;
@@ -1079,6 +1211,17 @@
     document.getElementById('pwa-manifest').href = URL.createObjectURL(blob);
   })();
 
+  const FIREBASE_CONFIG = {
+    apiKey: 'AIzaSyDbC6eodSGgWQSosJkTG1MEKdlClRyl9G4',
+    appId: '1:594339915192:web:4cba139955dda0e1721b4d',
+    authDomain: 'boxwood-platform-t3zd3.firebaseapp.com',
+    messagingSenderId: '594339915192',
+    projectId: 'boxwood-platform-t3zd3',
+    projectNumber: '594339915192',
+    storageBucket: 'boxwood-platform-t3zd3.firebasestorage.app',
+    firestoreDatabaseId: 'money-tracker-db'
+  };
+
   const CATEGORIES = [
     { id: 'food', name: '飲食', emoji: '🍜', color: '#ff9f0a' },
     { id: 'transport', name: '交通', emoji: '🚇', color: '#0a84ff' },
@@ -1086,6 +1229,7 @@
     { id: 'entertainment', name: '娛樂', emoji: '🎮', color: '#bf5af2' },
     { id: 'other', name: '其他', emoji: '📦', color: '#30d158' }
   ];
+  const VALID_CATEGORY_IDS = new Set(CATEGORIES.map(c => c.id));
 
   const DEFAULT_MERCHANTS = {
     food: ['吉野家', '麥當勞', 'Starbucks', 'Circle K', '7-Eleven', '譚仔／三哥', '茶餐廳', '薩莉亞'],
@@ -1101,8 +1245,45 @@
     TX: 'hk_quick_expense_tx_v1',
     MERCHANTS: 'hk_quick_expense_merchants_v1',
     LAST_PAY: 'hk_quick_expense_last_pay_v1',
-    SEEDED: 'hk_quick_expense_seeded_v1'
+    SEEDED: 'hk_quick_expense_seeded_v1',
+    IMPORT_20261228: 'hk_quick_expense_import_20261228_v1',
+    PENDING_OPS: 'hk_quick_expense_pending_ops_v1'
   };
+
+  // One-time Octopus batch (2026-12-28 + duplicate-guarded 2026-12-26 transport items)
+  // Ordered with numeric string IDs so Number(b.id) - Number(a.id) matches Apple Wallet order.
+  const OCTOPUS_BATCH_20261228 = [
+    { id: '1766956800004', categoryId: 'transport', merchant: '港鐵 MTR', amount: 2.2, payment: '八達通', date: '2026-12-28', note: '' },
+    { id: '1766956800003', categoryId: 'transport', merchant: '九巴／城巴', amount: 9.3, payment: '八達通', date: '2026-12-28', note: '' },
+    { id: '1766956800002', categoryId: 'transport', merchant: '港鐵 MTR', amount: 3.2, payment: '八達通', date: '2026-12-28', note: '' },
+    { id: '1766956800001', categoryId: 'transport', merchant: '港鐵 MTR', amount: 4.9, payment: '八達通', date: '2026-12-28', note: '' }
+  ];
+
+  const OCTOPUS_GUARDED_20261226 = [
+    { id: '1766784000005', categoryId: 'transport', merchant: '港鐵 MTR', amount: 2.2, payment: '八達通', date: '2026-12-26', note: '' },
+    { id: '1766784000004', categoryId: 'transport', merchant: '九巴／城巴', amount: 9.3, payment: '八達通', date: '2026-12-26', note: '' },
+    { id: '1766784000003', categoryId: 'transport', merchant: '港鐵 MTR', amount: 3.2, payment: '八達通', date: '2026-12-26', note: '' },
+    { id: '1766784000001', categoryId: 'transport', merchant: '港鐵 MTR', amount: 44.3, payment: '八達通', date: '2026-12-26', note: '' }
+  ];
+
+  function escapeHtml(str) {
+    return String(str ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  let toastTimer = null;
+  function showToast(msg) {
+    const el = document.getElementById('toast-banner');
+    if (!el) return;
+    el.textContent = msg;
+    el.classList.add('show');
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove('show'), 3400);
+  }
 
   function getTodayStr(offsetDays = 0) {
     const d = new Date();
@@ -1113,37 +1294,114 @@
     return `${y}-${m}-${day}`;
   }
 
+  function normalizeTx(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    const id = String(raw.id || '').trim().slice(0, 100);
+    const date = String(raw.date || '').trim();
+    const amount = Math.round(Number(raw.amount) * 100) / 100;
+    if (!id || !/^\d{4}-\d{2}-\d{2}$/.test(date) || !(amount > 0 && amount <= 100000000)) {
+      return null;
+    }
+    const categoryId = VALID_CATEGORY_IDS.has(raw.categoryId) ? raw.categoryId : 'other';
+    const merchant = String(raw.merchant || '雜項').trim().slice(0, 60) || '雜項';
+    const payment = String(raw.payment || PAYMENT_METHODS[0]).trim().slice(0, 60) || PAYMENT_METHODS[0];
+    const note = String(raw.note ?? '').trim().slice(0, 200);
+    return { id, categoryId, merchant, amount, payment, date, note };
+  }
+
+  function applyOneTimeOctopusImport(txs) {
+    if (localStorage.getItem(STORAGE_KEYS.IMPORT_20261228) === '1') {
+      return { txs, addedCount: 0 };
+    }
+
+    const hadExistingLocalHistory = txs.length > 0;
+    let addedCount = 0;
+    const nextTxs = [...txs];
+
+    // 1. Add missing 2026-12-28 Octopus items
+    for (const candidate of OCTOPUS_BATCH_20261228) {
+      const exists = nextTxs.some(
+        t => String(t.id) === candidate.id ||
+          (t.date === candidate.date && t.payment === '八達通' && Math.abs(Number(t.amount) - candidate.amount) < 0.01)
+      );
+      if (!exists) {
+        nextTxs.unshift({ ...candidate });
+        addedCount++;
+      }
+    }
+
+    // 2. Only check 2026-12-26 transport items if existing local history lacks any 2026-12-26 Octopus record
+    if (hadExistingLocalHistory) {
+      const hasAny1226 = nextTxs.some(t => t.date === '2026-12-26');
+      if (!hasAny1226) {
+        for (const candidate of OCTOPUS_GUARDED_20261226) {
+          const exists = nextTxs.some(
+            t => String(t.id) === candidate.id ||
+              (t.date === candidate.date && Math.abs(Number(t.amount) - candidate.amount) < 0.01)
+          );
+          if (!exists) {
+            nextTxs.push({ ...candidate });
+            addedCount++;
+          }
+        }
+      }
+    }
+
+    localStorage.setItem(STORAGE_KEYS.IMPORT_20261228, '1');
+    if (addedCount > 0) {
+      localStorage.setItem(STORAGE_KEYS.TX, JSON.stringify(nextTxs));
+      localStorage.setItem(STORAGE_KEYS.SEEDED, '1');
+    }
+    return { txs: nextTxs, addedCount };
+  }
+
+  function loadPendingOps() {
+    try {
+      const parsed = JSON.parse(localStorage.getItem(STORAGE_KEYS.PENDING_OPS) || 'null');
+      if (parsed && typeof parsed === 'object') {
+        return {
+          upserts: parsed.upserts && typeof parsed.upserts === 'object' ? parsed.upserts : {},
+          deletes: Array.isArray(parsed.deletes) ? parsed.deletes : []
+        };
+      }
+    } catch (_) {}
+    return { upserts: {}, deletes: [] };
+  }
+
+  function savePendingOps(ops) {
+    localStorage.setItem(STORAGE_KEYS.PENDING_OPS, JSON.stringify(ops));
+  }
+
   function loadData() {
-    let merchants = JSON.parse(localStorage.getItem(STORAGE_KEYS.MERCHANTS) || 'null');
-    if (!merchants) {
-      merchants = JSON.parse(JSON.stringify(DEFAULT_MERCHANTS));
+    let merchants = null;
+    try {
+      merchants = JSON.parse(localStorage.getItem(STORAGE_KEYS.MERCHANTS) || 'null');
+    } catch (_) {}
+    if (!merchants || typeof merchants !== 'object') {
+      merchants = structuredClone(DEFAULT_MERCHANTS);
       localStorage.setItem(STORAGE_KEYS.MERCHANTS, JSON.stringify(merchants));
     }
 
-    let txs = JSON.parse(localStorage.getItem(STORAGE_KEYS.TX) || 'null');
-    if (!txs && !localStorage.getItem(STORAGE_KEYS.SEEDED)) {
-      const today = getTodayStr(0);
-      const yest = getTodayStr(-1);
-      const twoDaysAgo = getTodayStr(-2);
-      txs = [
-        { id: '1', categoryId: 'food', merchant: '吉野家', amount: 48, payment: '八達通', date: today, note: '牛肉飯' },
-        { id: '2', categoryId: 'transport', merchant: '港鐵 MTR', amount: 11.5, payment: '八達通', date: today, note: '' },
-        { id: '3', categoryId: 'food', merchant: 'Starbucks', amount: 42, payment: '銀行卡 / Apple Pay', date: yest, note: 'Iced Americano' },
-        { id: '4', categoryId: 'shopping', merchant: '7-Eleven', amount: 18, payment: 'AlipayHK / WeChat Pay', date: yest, note: '烏龍茶' },
-        { id: '5', categoryId: 'entertainment', merchant: 'Steam／主機', amount: 158, payment: '銀行卡 / Apple Pay', date: twoDaysAgo, note: '' }
-      ];
-      localStorage.setItem(STORAGE_KEYS.TX, JSON.stringify(txs));
-      localStorage.setItem(STORAGE_KEYS.SEEDED, '1');
-    } else if (!txs) {
-      txs = [];
-    }
+    let rawTxs = null;
+    try {
+      rawTxs = JSON.parse(localStorage.getItem(STORAGE_KEYS.TX) || 'null');
+    } catch (_) {}
+    let txs = Array.isArray(rawTxs) ? rawTxs.map(normalizeTx).filter(Boolean) : [];
+
+    const imported = applyOneTimeOctopusImport(txs);
+    txs = imported.txs;
 
     const lastPay = localStorage.getItem(STORAGE_KEYS.LAST_PAY) || PAYMENT_METHODS[0];
-    return { merchants, txs, lastPay };
+    return { merchants, txs, lastPay, importedCount: imported.addedCount };
   }
 
+  const initialData = loadData();
+
   let state = {
-    ...loadData(),
+    merchants: initialData.merchants,
+    txs: initialData.txs,
+    lastPay: initialData.lastPay,
+    pendingOps: loadPendingOps(),
     activePage: 'home',
     statsTab: 'general',
     statsYear: new Date().getFullYear(),
@@ -1153,9 +1411,10 @@
     manageMode: false,
     amountStr: '0',
     selectedDate: getTodayStr(0),
-    selectedPay: null
+    selectedPay: initialData.lastPay,
+    cloudUser: null,
+    cloudStatus: 'idle' // 'idle' | 'syncing' | 'synced' | 'error'
   };
-  state.selectedPay = state.lastPay;
 
   function saveState() {
     localStorage.setItem(STORAGE_KEYS.TX, JSON.stringify(state.txs));
@@ -1164,7 +1423,29 @@
   }
 
   function formatMoney(num) {
-    return '$' + Number(num).toLocaleString('en-US', { minimumFractionDigits: Number.isInteger(num) ? 0 : 1, maximumFractionDigits: 2 });
+    return '$' + Number(num).toLocaleString('en-US', {
+      minimumFractionDigits: Number.isInteger(num) ? 0 : 1,
+      maximumFractionDigits: 2
+    });
+  }
+
+  function updateSyncPillUI() {
+    const pill = document.getElementById('sync-pill-btn');
+    const text = document.getElementById('sync-pill-text');
+    if (!pill || !text) return;
+    pill.classList.remove('synced', 'syncing');
+    if (state.cloudStatus === 'syncing') {
+      pill.classList.add('syncing');
+      text.textContent = '同步中…';
+    } else if (state.cloudUser && state.cloudStatus === 'synced') {
+      pill.classList.add('synced');
+      text.textContent = '雲端已同步';
+    } else if (state.cloudUser) {
+      pill.classList.add('syncing');
+      text.textContent = '連線中…';
+    } else {
+      text.textContent = '雲端同步';
+    }
   }
 
   function renderHome() {
@@ -1182,53 +1463,108 @@
     document.getElementById('month-total').textContent = formatMoney(monthSum);
     document.getElementById('today-total').textContent = formatMoney(todaySum);
     document.getElementById('tx-count-label').textContent = `${state.txs.length} 筆`;
+    updateSyncPillUI();
 
     const listEl = document.getElementById('tx-list');
     if (state.txs.length === 0) {
       listEl.innerHTML = `<div class="empty-state">暫無消費紀錄<br><span style="font-size:12px;color:#636366;">點擊下方分類開始極速記賬</span></div>`;
     } else {
-      const sorted = [...state.txs].sort((a, b) => b.date.localeCompare(a.date) || Number(b.id) - Number(a.id));
-      listEl.innerHTML = sorted.map(tx => {
+      const sorted = state.txs.toSorted((a, b) => b.date.localeCompare(a.date) || Number(b.id) - Number(a.id));
+      const fragment = document.createDocumentFragment();
+
+      for (const tx of sorted) {
         const cat = CATEGORIES.find(c => c.id === tx.categoryId) || CATEGORIES[4];
         const shortPay = tx.payment.split(' ')[0];
         const dateLabel = tx.date === today ? '今天' : (tx.date === getTodayStr(-1) ? '昨天' : tx.date.slice(5));
-        return `
-          <div class="tx-item">
-            <div class="tx-left">
-              <div class="tx-icon">${cat.emoji}</div>
-              <div class="tx-info">
-                <div class="tx-merchant">${tx.merchant}</div>
-                <div class="tx-meta">
-                  <span>${dateLabel}</span>
-                  <span class="badge">${shortPay}</span>
-                  ${tx.note ? `<span>· ${tx.note}</span>` : ''}
-                </div>
-              </div>
-            </div>
-            <div class="tx-right">
-              <div class="tx-amount">${formatMoney(tx.amount)}</div>
-              <button class="tx-del" onclick="deleteTx('${tx.id}')" aria-label="刪除">✕</button>
-            </div>
-          </div>
-        `;
-      }).join('');
+
+        const itemEl = document.createElement('div');
+        itemEl.className = 'tx-item';
+
+        const leftEl = document.createElement('div');
+        leftEl.className = 'tx-left';
+
+        const iconEl = document.createElement('div');
+        iconEl.className = 'tx-icon';
+        iconEl.textContent = cat.emoji;
+
+        const infoEl = document.createElement('div');
+        infoEl.className = 'tx-info';
+
+        const merchEl = document.createElement('div');
+        merchEl.className = 'tx-merchant';
+        merchEl.textContent = tx.merchant;
+
+        const metaEl = document.createElement('div');
+        metaEl.className = 'tx-meta';
+
+        const dateSpan = document.createElement('span');
+        dateSpan.textContent = dateLabel;
+
+        const badgeSpan = document.createElement('span');
+        badgeSpan.className = 'badge';
+        badgeSpan.textContent = shortPay;
+
+        metaEl.append(dateSpan, badgeSpan);
+        if (tx.note) {
+          const noteSpan = document.createElement('span');
+          noteSpan.textContent = `· ${tx.note}`;
+          metaEl.append(noteSpan);
+        }
+
+        infoEl.append(merchEl, metaEl);
+        leftEl.append(iconEl, infoEl);
+
+        const rightEl = document.createElement('div');
+        rightEl.className = 'tx-right';
+
+        const amtEl = document.createElement('div');
+        amtEl.className = 'tx-amount';
+        amtEl.textContent = formatMoney(tx.amount);
+
+        const delBtn = document.createElement('button');
+        delBtn.className = 'tx-del';
+        delBtn.setAttribute('aria-label', '刪除');
+        delBtn.textContent = '✕';
+        delBtn.addEventListener('click', () => window.deleteTx(tx.id));
+
+        rightEl.append(amtEl, delBtn);
+        itemEl.append(leftEl, rightEl);
+        fragment.append(itemEl);
+      }
+
+      listEl.replaceChildren(fragment);
     }
 
     const catGrid = document.getElementById('cat-grid');
-    catGrid.innerHTML = CATEGORIES.map(cat => `
-      <button class="cat-btn" onclick="openSheet('${cat.id}')">
-        <span class="emoji">${cat.emoji}</span>
-        <span class="name">${cat.name}</span>
-      </button>
-    `).join('');
+    const catFrag = document.createDocumentFragment();
+    for (const cat of CATEGORIES) {
+      const btn = document.createElement('button');
+      btn.className = 'cat-btn';
+      btn.addEventListener('click', () => window.openSheet(cat.id));
+      const emojiSpan = document.createElement('span');
+      emojiSpan.className = 'emoji';
+      emojiSpan.textContent = cat.emoji;
+      const nameSpan = document.createElement('span');
+      nameSpan.className = 'name';
+      nameSpan.textContent = cat.name;
+      btn.append(emojiSpan, nameSpan);
+      catFrag.append(btn);
+    }
+    catGrid.replaceChildren(catFrag);
   }
 
   window.deleteTx = function(id) {
     if (confirm('確定刪除此筆消費紀錄？')) {
       state.txs = state.txs.filter(t => t.id !== id);
+      delete state.pendingOps.upserts[id];
+      if (!state.pendingOps.deletes.includes(id)) {
+        state.pendingOps.deletes.push(id);
+      }
+      savePendingOps(state.pendingOps);
       saveState();
       renderHome();
       if (state.activePage === 'stats') renderStats();
+      if (window.cloudSyncDeleteTx) window.cloudSyncDeleteTx(id);
     }
   };
 
@@ -1269,14 +1605,29 @@
   function renderMerchants() {
     const list = state.merchants[state.currentCat.id] || [];
     const grid = document.getElementById('merchant-grid');
-    let html = list.map((m, idx) => `
-      <button class="merchant-btn" onclick="handleMerchantClick('${m.replace(/'/g, "\\'")}', ${idx})">
-        ${m}
-        ${state.manageMode ? '<span class="del-badge">✕</span>' : ''}
-      </button>
-    `).join('');
-    html += `<button class="merchant-btn add-btn" onclick="openAddMerchant()">+ 新增商戶</button>`;
-    grid.innerHTML = html;
+    const frag = document.createDocumentFragment();
+
+    list.forEach((m, idx) => {
+      const btn = document.createElement('button');
+      btn.className = 'merchant-btn';
+      btn.textContent = m;
+      if (state.manageMode) {
+        const badge = document.createElement('span');
+        badge.className = 'del-badge';
+        badge.textContent = '✕';
+        btn.append(badge);
+      }
+      btn.addEventListener('click', () => window.handleMerchantClick(m, idx));
+      frag.append(btn);
+    });
+
+    const addBtn = document.createElement('button');
+    addBtn.className = 'merchant-btn add-btn';
+    addBtn.textContent = '+ 新增商戶';
+    addBtn.addEventListener('click', () => window.openAddMerchant());
+    frag.append(addBtn);
+
+    grid.replaceChildren(frag);
   }
 
   window.handleMerchantClick = function(name, idx) {
@@ -1284,6 +1635,7 @@
       state.merchants[state.currentCat.id].splice(idx, 1);
       saveState();
       renderMerchants();
+      if (window.cloudSyncSaveMerchants) window.cloudSyncSaveMerchants();
       return;
     }
     state.currentMerchant = name;
@@ -1301,11 +1653,12 @@
   };
 
   document.getElementById('confirm-add-btn').onclick = () => {
-    const val = document.getElementById('new-merchant-input').value.trim();
+    const val = document.getElementById('new-merchant-input').value.trim().slice(0, 60);
     if (val) {
-      if (!state.merchants[state.currentCat.id].includes(val)) {
+      if (!state.merchants[state.currentCat.id].includes(val) && state.merchants[state.currentCat.id].length < 50) {
         state.merchants[state.currentCat.id].push(val);
         saveState();
+        if (window.cloudSyncSaveMerchants) window.cloudSyncSaveMerchants();
       }
       document.getElementById('add-dialog').classList.remove('open');
       renderMerchants();
@@ -1367,10 +1720,16 @@
 
   function renderPayPills() {
     const container = document.getElementById('pay-pills');
-    container.innerHTML = PAYMENT_METHODS.map(pm => {
+    const frag = document.createDocumentFragment();
+    for (const pm of PAYMENT_METHODS) {
       const label = pm.includes('Alipay') ? '電子支付' : (pm.includes('Apple') ? '銀行卡' : pm);
-      return `<button class="pay-pill ${state.selectedPay === pm ? 'active' : ''}" onclick="selectPay('${pm}')">${label}</button>`;
-    }).join('');
+      const btn = document.createElement('button');
+      btn.className = `pay-pill ${state.selectedPay === pm ? 'active' : ''}`;
+      btn.textContent = label;
+      btn.addEventListener('click', () => window.selectPay(pm));
+      frag.append(btn);
+    }
+    container.replaceChildren(frag);
   }
 
   window.selectPay = function(pm) {
@@ -1399,7 +1758,7 @@
         if (state.amountStr === '0') {
           state.amountStr = (k === '00' || k === '0') ? '0' : k;
         } else {
-          if (state.amountStr.length < 9) state.amountStr += k;
+          if (state.amountStr.length < 8) state.amountStr += k;
         }
       }
       updateAmountDisplay();
@@ -1408,23 +1767,29 @@
 
   document.getElementById('save-tx-btn').onclick = () => {
     const val = parseFloat(state.amountStr);
-    if (!val || val <= 0) return;
+    if (!val || val <= 0 || val > 100000000) return;
 
     const newTx = {
       id: String(Date.now()),
       categoryId: state.currentCat.id,
-      merchant: state.currentMerchant,
+      merchant: String(state.currentMerchant || '雜項').slice(0, 60),
       amount: Math.round(val * 100) / 100,
       payment: state.selectedPay,
       date: state.selectedDate,
-      note: document.getElementById('note-input').value.trim()
+      note: document.getElementById('note-input').value.trim().slice(0, 200)
     };
 
     state.txs.unshift(newTx);
     state.lastPay = state.selectedPay;
+    state.pendingOps.upserts[newTx.id] = newTx;
+    state.pendingOps.deletes = state.pendingOps.deletes.filter(d => d !== newTx.id);
+    savePendingOps(state.pendingOps);
     saveState();
     closeSheet();
     renderHome();
+
+    if (window.cloudSyncUpsertTx) window.cloudSyncUpsertTx(newTx);
+    if (window.cloudSyncSaveMerchants) window.cloudSyncSaveMerchants();
   };
 
   // Navigation
@@ -1488,14 +1853,13 @@
     const container = document.getElementById('stats-content');
 
     if (state.statsTab === 'general') {
-      // Category Breakdown
       const catHtml = CATEGORIES.map(cat => {
         const sum = monthTxs.filter(t => t.categoryId === cat.id).reduce((s, t) => s + t.amount, 0);
         const pct = total > 0 ? Math.round((sum / total) * 100) : 0;
         return `
           <div class="bar-row">
             <div class="bar-top">
-              <span>${cat.emoji} ${cat.name}</span>
+              <span>${cat.emoji} ${escapeHtml(cat.name)}</span>
               <span style="font-variant-numeric: tabular-nums;">${formatMoney(sum)} <span style="color:var(--text-secondary);">(${pct}%)</span></span>
             </div>
             <div class="bar-track">
@@ -1505,33 +1869,31 @@
         `;
       }).join('');
 
-      // Merchant Ranking
       const merchantMap = {};
       monthTxs.forEach(t => {
         if (!merchantMap[t.merchant]) merchantMap[t.merchant] = { count: 0, sum: 0 };
         merchantMap[t.merchant].count++;
         merchantMap[t.merchant].sum += t.amount;
       });
-      const ranks = Object.entries(merchantMap).sort((a, b) => b[1].sum - a[1].sum);
+      const ranks = Object.entries(merchantMap).toSorted((a, b) => b[1].sum - a[1].sum);
       const rankHtml = ranks.length ? ranks.map(([name, info], i) => `
         <div class="rank-row">
           <div class="rank-left">
             <span class="rank-num ${i < 3 ? 'top' : ''}">${i + 1}</span>
-            <span>${name}</span>
+            <span>${escapeHtml(name)}</span>
             <span style="font-size:11px;color:var(--text-secondary);">光顧 ${info.count} 次</span>
           </div>
           <span style="font-weight:700;font-variant-numeric:tabular-nums;">${formatMoney(info.sum)}</span>
         </div>
       `).join('') : `<div style="color:var(--text-secondary);font-size:13px;">本月暫無消費數據</div>`;
 
-      // Payment Distribution
       const payHtml = PAYMENT_METHODS.map(pm => {
         const sum = monthTxs.filter(t => t.payment === pm).reduce((s, t) => s + t.amount, 0);
         const pct = total > 0 ? Math.round((sum / total) * 100) : 0;
         return `
           <div class="bar-row">
             <div class="bar-top">
-              <span>${pm}</span>
+              <span>${escapeHtml(pm)}</span>
               <span style="font-variant-numeric: tabular-nums;">${formatMoney(sum)} <span style="color:var(--text-secondary);">(${pct}%)</span></span>
             </div>
             <div class="bar-track">
@@ -1540,6 +1902,10 @@
           </div>
         `;
       }).join('');
+
+      const cloudBtnLabel = state.cloudUser
+        ? `雲端已連結 (${escapeHtml(state.cloudUser.email || 'Google')}) · 點擊登出`
+        : '連結 Google 雲端即時同步';
 
       container.innerHTML = `
         <div class="glass-card stat-card">
@@ -1561,19 +1927,19 @@
         </div>
 
         <div class="action-buttons">
+          <button class="btn-cloud" onclick="handleCloudAction()">${cloudBtnLabel}</button>
           <button class="btn-export" onclick="exportCSV()">匯出全部紀錄 CSV 備份</button>
           <button class="btn-clear" onclick="clearAllData()">清空所有紀錄</button>
         </div>
       `;
     } else {
-      // Detailed Daily Stats
       const dailyMap = {};
       monthTxs.forEach(t => {
         if (!dailyMap[t.date]) dailyMap[t.date] = [];
         dailyMap[t.date].push(t);
       });
 
-      const dates = Object.keys(dailyMap).sort((a, b) => b.localeCompare(a));
+      const dates = Object.keys(dailyMap).toSorted((a, b) => b.localeCompare(a));
       if (dates.length === 0) {
         container.innerHTML = `<div class="empty-state">本月暫無每日支出紀錄</div>`;
       } else {
@@ -1584,7 +1950,7 @@
             const cat = CATEGORIES.find(c => c.id === t.categoryId) || CATEGORIES[4];
             return `
               <div class="daily-sub-row">
-                <span>${cat.emoji} ${t.merchant} ${t.note ? `(${t.note})` : ''}</span>
+                <span>${cat.emoji} ${escapeHtml(t.merchant)} ${t.note ? `(${escapeHtml(t.note)})` : ''}</span>
                 <span style="font-variant-numeric:tabular-nums;">${formatMoney(t.amount)}</span>
               </div>
             `;
@@ -1594,7 +1960,7 @@
             <div class="glass-card daily-card" onclick="this.classList.toggle('expanded')">
               <div class="daily-header">
                 <div>
-                  <span class="daily-date">${d}</span>
+                  <span class="daily-date">${escapeHtml(d)}</span>
                   <span class="daily-count">${items.length} 筆 ▾</span>
                 </div>
                 <div class="daily-total">${formatMoney(daySum)}</div>
@@ -1637,15 +2003,409 @@
 
   window.clearAllData = function() {
     if (confirm('確定清空所有消費紀錄？（自訂商戶清單將會保留）')) {
+      const idsToDelete = state.txs.map(t => t.id);
       state.txs = [];
+      state.pendingOps.upserts = {};
+      savePendingOps(state.pendingOps);
       saveState();
       renderHome();
-      renderStats();
+      if (state.activePage === 'stats') renderStats();
+      if (window.cloudSyncClearAll) window.cloudSyncClearAll(idsToDelete);
     }
   };
 
-  // Init
+  // Initial synchronous render (instant offline-ready launch)
   renderHome();
+  if (initialData.importedCount > 0) {
+    setTimeout(() => showToast(`✅ 已自動入妥 ${initialData.importedCount} 筆八達通紀錄`), 250);
+  }
+
+  // Firebase Auth + Cloud Firestore Real-time Sync Module (loaded non-blocking)
+  (async function initFirebaseCloudSync() {
+    const OperationType = {
+      CREATE: 'create',
+      UPDATE: 'update',
+      DELETE: 'delete',
+      LIST: 'list',
+      GET: 'get',
+      WRITE: 'write'
+    };
+
+    const standaloneUrl = new URL(window.location.href);
+    const fallbackBanner = document.getElementById('auth-fallback-banner');
+    const fallbackLink = document.getElementById('open-browser-signin-link');
+    if (fallbackLink) fallbackLink.href = standaloneUrl.toString();
+
+    function showEmbeddedFallbackBanner() {
+      if (fallbackBanner) fallbackBanner.classList.add('visible');
+    }
+
+    function hideEmbeddedFallbackBanner() {
+      if (fallbackBanner) fallbackBanner.classList.remove('visible');
+    }
+
+    let auth = null;
+    let db = null;
+    let fns = null;
+
+    function handleFirestoreError(error, operationType, path) {
+      const u = auth ? auth.currentUser : null;
+      const errInfo = {
+        error: error instanceof Error ? error.message : String(error),
+        operationType,
+        path,
+        authInfo: {
+          userId: u?.uid ?? null,
+          email: u?.email ?? null,
+          emailVerified: u?.emailVerified ?? null,
+          isAnonymous: u?.isAnonymous ?? null,
+          tenantId: u?.tenantId ?? null,
+          providerInfo: u?.providerData?.map(p => ({ providerId: p.providerId, email: p.email })) || []
+        }
+      };
+      console.error('Firestore Error: ', JSON.stringify(errInfo));
+      if (String(errInfo.error).includes('Missing or insufficient permissions')) {
+        throw new Error(JSON.stringify(errInfo), { cause: error });
+      }
+    }
+
+    function makeDocId(uid, txId) {
+      const safeTx = String(txId).replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 85);
+      return `${uid}_${safeTx}`;
+    }
+
+    function sanitizeMerchantList(arr, fallbackArr) {
+      const src = Array.isArray(arr) ? arr : fallbackArr;
+      const out = [];
+      for (const item of src) {
+        const s = String(item || '').trim().slice(0, 60);
+        if (s && !out.includes(s) && out.length < 50) out.push(s);
+      }
+      return out;
+    }
+
+    try {
+      const [appMod, authMod, fsMod] = await Promise.all([
+        import('https://www.gstatic.com/firebasejs/11.1.0/firebase-app.js'),
+        import('https://www.gstatic.com/firebasejs/11.1.0/firebase-auth.js'),
+        import('https://www.gstatic.com/firebasejs/11.1.0/firebase-firestore.js')
+      ]);
+
+      const app = appMod.initializeApp(FIREBASE_CONFIG);
+      auth = authMod.getAuth(app);
+      db = fsMod.getFirestore(app, FIREBASE_CONFIG.firestoreDatabaseId);
+      fns = { ...authMod, ...fsMod };
+    } catch (sdkErr) {
+      // Device is offline or CDN unreachable; local mode continues seamlessly
+      console.warn('Cloud Sync offline mode:', sdkErr);
+      document.getElementById('sync-pill-btn').onclick = () => {
+        showToast('目前處於離線模式，連線後即可啟用雲端同步');
+      };
+      window.handleCloudAction = () => showToast('目前處於離線模式，連線後即可啟用雲端同步');
+      return;
+    }
+
+    async function triggerGoogleSignIn() {
+      if (window.self !== window.top) {
+        showEmbeddedFallbackBanner();
+      }
+      try {
+        state.cloudStatus = 'syncing';
+        updateSyncPillUI();
+        const provider = new fns.GoogleAuthProvider();
+        await fns.signInWithPopup(auth, provider);
+        hideEmbeddedFallbackBanner();
+      } catch (err) {
+        state.cloudStatus = 'idle';
+        updateSyncPillUI();
+        const code = err?.code || '';
+        if (
+          code === 'auth/popup-blocked' ||
+          code === 'auth/popup-closed-by-user' ||
+          code === 'auth/cancelled-popup-request' ||
+          code === 'auth/unauthorized-domain'
+        ) {
+          showEmbeddedFallbackBanner();
+          if (code !== 'auth/popup-closed-by-user') {
+            showToast('請點擊上方連結於瀏覽器完成 Google 登入');
+          }
+        } else {
+          console.error('Sign-in error:', err);
+          showToast('Google 登入失敗，請稍後再試');
+        }
+      }
+    }
+
+    document.getElementById('sync-pill-btn').onclick = () => {
+      if (!state.cloudUser) {
+        triggerGoogleSignIn();
+      } else {
+        showToast(`☁️ 已連結 ${state.cloudUser.email} 即時雲端同步`);
+      }
+    };
+
+    window.handleCloudAction = async () => {
+      if (!state.cloudUser) {
+        await triggerGoogleSignIn();
+      } else if (confirm(`目前已連結 ${state.cloudUser.email}。\n確定要登出雲端同步？（本機紀錄會保留）`)) {
+        await fns.signOut(auth);
+        showToast('已登出雲端同步');
+      }
+    };
+
+    window.cloudSyncUpsertTx = async (tx) => {
+      const user = auth.currentUser;
+      if (!user) return;
+      const clean = normalizeTx(tx);
+      if (!clean) return;
+      const docId = makeDocId(user.uid, clean.id);
+      const path = `transactions/${docId}`;
+      try {
+        await fns.setDoc(fns.doc(db, 'transactions', docId), {
+          ...clean,
+          ownerId: user.uid,
+          updatedAt: fns.Timestamp.now()
+        });
+        delete state.pendingOps.upserts[clean.id];
+        savePendingOps(state.pendingOps);
+      } catch (err) {
+        handleFirestoreError(err, OperationType.WRITE, path);
+      }
+    };
+
+    window.cloudSyncDeleteTx = async (txId) => {
+      const user = auth.currentUser;
+      if (!user) return;
+      const docId = makeDocId(user.uid, txId);
+      const path = `transactions/${docId}`;
+      try {
+        await fns.deleteDoc(fns.doc(db, 'transactions', docId));
+        state.pendingOps.deletes = state.pendingOps.deletes.filter(d => d !== txId);
+        savePendingOps(state.pendingOps);
+      } catch (err) {
+        handleFirestoreError(err, OperationType.DELETE, path);
+      }
+    };
+
+    window.cloudSyncClearAll = async (ids) => {
+      const user = auth.currentUser;
+      if (!user || !Array.isArray(ids) || ids.length === 0) return;
+      try {
+        for (let i = 0; i < ids.length; i += 400) {
+          const batch = fns.writeBatch(db);
+          for (const id of ids.slice(i, i + 400)) {
+            batch.delete(fns.doc(db, 'transactions', makeDocId(user.uid, id)));
+          }
+          await batch.commit();
+        }
+      } catch (err) {
+        handleFirestoreError(err, OperationType.DELETE, 'transactions');
+      }
+    };
+
+    window.cloudSyncSaveMerchants = async () => {
+      const user = auth.currentUser;
+      if (!user) return;
+      const path = `merchant_configs/${user.uid}`;
+      try {
+        await fns.setDoc(fns.doc(db, 'merchant_configs', user.uid), {
+          ownerId: user.uid,
+          food: sanitizeMerchantList(state.merchants.food, DEFAULT_MERCHANTS.food),
+          transport: sanitizeMerchantList(state.merchants.transport, DEFAULT_MERCHANTS.transport),
+          shopping: sanitizeMerchantList(state.merchants.shopping, DEFAULT_MERCHANTS.shopping),
+          entertainment: sanitizeMerchantList(state.merchants.entertainment, DEFAULT_MERCHANTS.entertainment),
+          other: sanitizeMerchantList(state.merchants.other, DEFAULT_MERCHANTS.other),
+          lastPay: String(state.lastPay || PAYMENT_METHODS[0]).slice(0, 60),
+          updatedAt: fns.Timestamp.now()
+        });
+      } catch (err) {
+        handleFirestoreError(err, OperationType.WRITE, path);
+      }
+    };
+
+    let unsubTxs = null;
+    let unsubInbox = null;
+    let unsubMerchants = null;
+
+    function cleanupListeners() {
+      if (unsubTxs) { unsubTxs(); unsubTxs = null; }
+      if (unsubInbox) { unsubInbox(); unsubInbox = null; }
+      if (unsubMerchants) { unsubMerchants(); unsubMerchants = null; }
+    }
+
+    fns.onAuthStateChanged(auth, async (user) => {
+      cleanupListeners();
+      state.cloudUser = user || null;
+
+      if (!user) {
+        state.cloudStatus = 'idle';
+        updateSyncPillUI();
+        if (state.activePage === 'stats') renderStats();
+        return;
+      }
+
+      hideEmbeddedFallbackBanner();
+      state.cloudStatus = 'syncing';
+      updateSyncPillUI();
+      if (state.activePage === 'stats') renderStats();
+
+      const migrationKey = `hk_quick_expense_cloud_migrated_${user.uid}`;
+
+      try {
+        // 1. Flush any offline pending deletes/upserts & initial local history migration
+        const isFirstMigration = localStorage.getItem(migrationKey) !== '1';
+        const itemsToUpload = new Map();
+
+        if (isFirstMigration) {
+          for (const tx of state.txs) {
+            const clean = normalizeTx(tx);
+            if (clean) itemsToUpload.set(clean.id, clean);
+          }
+        }
+        for (const tx of Object.values(state.pendingOps.upserts)) {
+          const clean = normalizeTx(tx);
+          if (clean) itemsToUpload.set(clean.id, clean);
+        }
+
+        const uploadArr = [...itemsToUpload.values()];
+        for (let i = 0; i < uploadArr.length; i += 400) {
+          const batch = fns.writeBatch(db);
+          for (const tx of uploadArr.slice(i, i + 400)) {
+            batch.set(fns.doc(db, 'transactions', makeDocId(user.uid, tx.id)), {
+              ...tx,
+              ownerId: user.uid,
+              updatedAt: fns.Timestamp.now()
+            });
+          }
+          await batch.commit();
+        }
+
+        const deletesArr = [...state.pendingOps.deletes];
+        for (let i = 0; i < deletesArr.length; i += 400) {
+          const batch = fns.writeBatch(db);
+          for (const delId of deletesArr.slice(i, i + 400)) {
+            batch.delete(fns.doc(db, 'transactions', makeDocId(user.uid, delId)));
+          }
+          await batch.commit();
+        }
+
+        state.pendingOps = { upserts: {}, deletes: [] };
+        savePendingOps(state.pendingOps);
+
+        if (isFirstMigration) {
+          localStorage.setItem(migrationKey, '1');
+          // Merge local custom merchants with any existing cloud merchant config
+          const merchRef = fns.doc(db, 'merchant_configs', user.uid);
+          const merchSnap = await fns.getDoc(merchRef);
+          if (merchSnap.exists()) {
+            const cData = merchSnap.data();
+            for (const cat of CATEGORIES) {
+              const merged = [...(cData[cat.id] || []), ...(state.merchants[cat.id] || [])];
+              state.merchants[cat.id] = sanitizeMerchantList(merged, DEFAULT_MERCHANTS[cat.id]);
+            }
+            saveState();
+          }
+          await window.cloudSyncSaveMerchants();
+        }
+      } catch (migErr) {
+        handleFirestoreError(migErr, OperationType.WRITE, 'transactions');
+      }
+
+      // 2. Real-time listener on owner's transactions
+      const txQuery = fns.query(
+        fns.collection(db, 'transactions'),
+        fns.where('ownerId', '==', user.uid)
+      );
+      unsubTxs = fns.onSnapshot(
+        txQuery,
+        (snap) => {
+          const cloudMap = new Map();
+          snap.forEach((docSnap) => {
+            const clean = normalizeTx(docSnap.data());
+            if (clean) cloudMap.set(clean.id, clean);
+          });
+          // Overlay any unconfirmed local offline edits
+          for (const [id, tx] of Object.entries(state.pendingOps.upserts)) {
+            const clean = normalizeTx(tx);
+            if (clean) cloudMap.set(id, clean);
+          }
+          for (const delId of state.pendingOps.deletes) {
+            cloudMap.delete(delId);
+          }
+          state.txs = [...cloudMap.values()];
+          state.cloudStatus = 'synced';
+          saveState();
+          renderHome();
+          if (state.activePage === 'stats') renderStats();
+        },
+        (err) => {
+          state.cloudStatus = 'error';
+          updateSyncPillUI();
+          handleFirestoreError(err, OperationType.LIST, 'transactions');
+        }
+      );
+
+      // 3. Real-time listener on backend-pushed inbox_transactions (for verified email)
+      if (user.email && user.emailVerified) {
+        const inboxQuery = fns.query(
+          fns.collection(db, 'inbox_transactions'),
+          fns.where('recipientEmail', '==', user.email)
+        );
+        unsubInbox = fns.onSnapshot(
+          inboxQuery,
+          async (snap) => {
+            if (snap.empty) return;
+            try {
+              const batch = fns.writeBatch(db);
+              let claimed = 0;
+              snap.forEach((inboxDoc) => {
+                const clean = normalizeTx(inboxDoc.data());
+                if (clean) {
+                  batch.set(fns.doc(db, 'transactions', makeDocId(user.uid, clean.id)), {
+                    ...clean,
+                    ownerId: user.uid,
+                    updatedAt: fns.Timestamp.now()
+                  });
+                  claimed++;
+                }
+                batch.delete(inboxDoc.ref);
+              });
+              await batch.commit();
+              if (claimed > 0) {
+                showToast(`☁️ 已從後台同步 ${claimed} 筆新紀錄`);
+              }
+            } catch (claimErr) {
+              handleFirestoreError(claimErr, OperationType.WRITE, 'inbox_transactions');
+            }
+          },
+          (err) => handleFirestoreError(err, OperationType.LIST, 'inbox_transactions')
+        );
+      }
+
+      // 4. Real-time listener on custom merchant configuration
+      unsubMerchants = fns.onSnapshot(
+        fns.doc(db, 'merchant_configs', user.uid),
+        (docSnap) => {
+          if (!docSnap.exists()) return;
+          const d = docSnap.data();
+          for (const cat of CATEGORIES) {
+            if (Array.isArray(d[cat.id])) {
+              state.merchants[cat.id] = sanitizeMerchantList(d[cat.id], DEFAULT_MERCHANTS[cat.id]);
+            }
+          }
+          if (typeof d.lastPay === 'string' && d.lastPay.trim()) {
+            state.lastPay = d.lastPay.trim().slice(0, 60);
+          }
+          saveState();
+          if (document.getElementById('record-sheet').classList.contains('open') &&
+              !document.getElementById('layer1').classList.contains('hidden')) {
+            renderMerchants();
+          }
+        },
+        (err) => handleFirestoreError(err, OperationType.GET, `merchant_configs/${user.uid}`)
+      );
+    });
+  })();
 </script>
 </body>
 </html>

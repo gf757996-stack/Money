@@ -1,0 +1,195 @@
+{
+  "entities": {
+    "Transaction": {
+      "title": "Expense Transaction",
+      "description": "A single personal expense transaction synced across the user's devices and backend assistant.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Client transaction identifier used for deterministic sorting and deduplication.",
+          "maxLength": 100
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the transaction owner.",
+          "maxLength": 128
+        },
+        "categoryId": {
+          "type": "string",
+          "description": "Expense category ID (food, transport, shopping, entertainment, other).",
+          "maxLength": 32,
+          "pattern": "^(food|transport|shopping|entertainment|other)$"
+        },
+        "merchant": {
+          "type": "string",
+          "description": "Merchant or company display name.",
+          "maxLength": 60
+        },
+        "amount": {
+          "type": "number",
+          "description": "Positive transaction amount in HKD."
+        },
+        "payment": {
+          "type": "string",
+          "description": "Payment method label (e.g. 八達通, 現金, AlipayHK / WeChat Pay, 銀行卡 / Apple Pay).",
+          "maxLength": 60
+        },
+        "date": {
+          "type": "string",
+          "description": "Calendar date in YYYY-MM-DD format.",
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "note": {
+          "type": "string",
+          "description": "Optional user memo (empty string when unset).",
+          "maxLength": 200
+        },
+        "updatedAt": {
+          "type": "timestamp",
+          "description": "Last modification timestamp."
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "categoryId",
+        "merchant",
+        "amount",
+        "payment",
+        "date",
+        "note",
+        "updatedAt"
+      ]
+    },
+    "InboxTransaction": {
+      "title": "Backend-Queued Expense Transaction",
+      "description": "A transaction queued via server/IAM backend for a verified user email to claim into their personal transactions collection.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Deterministic transaction identifier.",
+          "maxLength": 100
+        },
+        "recipientEmail": {
+          "type": "string",
+          "description": "Verified Google account email address of the recipient.",
+          "maxLength": 254
+        },
+        "categoryId": {
+          "type": "string",
+          "description": "Expense category ID (food, transport, shopping, entertainment, other).",
+          "maxLength": 32,
+          "pattern": "^(food|transport|shopping|entertainment|other)$"
+        },
+        "merchant": {
+          "type": "string",
+          "description": "Merchant or company display name.",
+          "maxLength": 60
+        },
+        "amount": {
+          "type": "number",
+          "description": "Positive transaction amount in HKD."
+        },
+        "payment": {
+          "type": "string",
+          "description": "Payment method label.",
+          "maxLength": 60
+        },
+        "date": {
+          "type": "string",
+          "description": "Calendar date in YYYY-MM-DD format.",
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "note": {
+          "type": "string",
+          "description": "Optional memo string.",
+          "maxLength": 200
+        },
+        "createdAt": {
+          "type": "timestamp",
+          "description": "Queue creation timestamp."
+        }
+      },
+      "required": [
+        "id",
+        "recipientEmail",
+        "categoryId",
+        "merchant",
+        "amount",
+        "payment",
+        "date",
+        "note",
+        "createdAt"
+      ]
+    },
+    "MerchantConfig": {
+      "title": "User Custom Merchant Lists",
+      "description": "Per-category merchant quick-pick lists owned by a single user.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owner (matches document ID).",
+          "maxLength": 128
+        },
+        "food": {
+          "type": "array",
+          "description": "Food category merchants (max 50 items)."
+        },
+        "transport": {
+          "type": "array",
+          "description": "Transport category merchants (max 50 items)."
+        },
+        "shopping": {
+          "type": "array",
+          "description": "Shopping category merchants (max 50 items)."
+        },
+        "entertainment": {
+          "type": "array",
+          "description": "Entertainment category merchants (max 50 items)."
+        },
+        "other": {
+          "type": "array",
+          "description": "Other category merchants (max 50 items)."
+        },
+        "lastPay": {
+          "type": "string",
+          "description": "Last selected payment method.",
+          "maxLength": 60
+        },
+        "updatedAt": {
+          "type": "timestamp",
+          "description": "Last update timestamp."
+        }
+      },
+      "required": [
+        "ownerId",
+        "food",
+        "transport",
+        "shopping",
+        "entertainment",
+        "other",
+        "lastPay",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/transactions/{docId}": {
+      "schema": "Transaction",
+      "description": "Owner-scoped personal expense transactions."
+    },
+    "/inbox_transactions/{docId}": {
+      "schema": "InboxTransaction",
+      "description": "Server-written pending transactions claimable only by the matching verified recipientEmail."
+    },
+    "/merchant_configs/{userId}": {
+      "schema": "MerchantConfig",
+      "description": "Owner-scoped custom merchant presets and last payment preference."
+    }
+  }
+}

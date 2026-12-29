@@ -1,0 +1,11 @@
+{
+  "apiKey": "AIzaSyDbC6eodSGgWQSosJkTG1MEKdlClRyl9G4",
+  "appId": "1:594339915192:web:4cba139955dda0e1721b4d",
+  "authDomain": "boxwood-platform-t3zd3.firebaseapp.com",
+  "messagingSenderId": "594339915192",
+  "projectId": "boxwood-platform-t3zd3",
+  "projectNumber": "594339915192",
+  "storageBucket": "boxwood-platform-t3zd3.firebasestorage.app",
+  "version": "2",
+  "firestoreDatabaseId": "money-tracker-db"
+}
