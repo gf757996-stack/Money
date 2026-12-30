@@ -1,4 +1,4 @@
-const CACHE_NAME = 'hk-quick-expense-v4';
+const CACHE_NAME = 'hk-quick-expense-v5';
 const CORE_ASSETS = [
   './',
   './index.html',

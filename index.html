@@ -1023,12 +1023,39 @@
       color: var(--accent);
     }
 
-    .date-input-hidden {
+    .date-pill-picker {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    .date-input-overlay {
       position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
       opacity: 0;
-      pointer-events: none;
-      width: 1px;
-      height: 1px;
+      margin: 0;
+      padding: 0;
+      border: 0;
+      font-size: 16px;
+      cursor: pointer;
+      color-scheme: dark;
+      -webkit-appearance: none;
+      appearance: none;
+    }
+
+    .date-input-overlay::-webkit-calendar-picker-indicator {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      padding: 0;
+      opacity: 0;
+      cursor: pointer;
     }
 
     .note-input {
@@ -2050,8 +2077,10 @@
       <div class="date-pills">
         <button type="button" class="date-pill active" data-date-mode="today">今天</button>
         <button type="button" class="date-pill" data-date-mode="yesterday">昨天</button>
-        <button type="button" class="date-pill" id="custom-date-btn">補記</button>
-        <input type="date" id="custom-date-input" class="date-input-hidden" aria-label="選擇日期" />
+        <label class="date-pill date-pill-picker" id="custom-date-btn">
+          <span id="custom-date-label">補記</span>
+          <input type="date" id="custom-date-input" class="date-input-overlay" aria-label="選擇補記日期" />
+        </label>
       </div>
       <input type="text" id="note-input" class="note-input" placeholder="備註（選填）" maxlength="80" aria-label="消費備註" />
     </div>
@@ -3244,12 +3273,17 @@
       btn.classList.toggle('active', (mode === 'today' && state.selectedDate === today) || (mode === 'yesterday' && state.selectedDate === yest));
     });
     const customBtn = document.getElementById('custom-date-btn');
+    const customLabel = document.getElementById('custom-date-label');
+    const customInput = document.getElementById('custom-date-input');
+    if (customInput && customInput.value !== state.selectedDate) {
+      customInput.value = state.selectedDate;
+    }
     if (state.selectedDate !== today && state.selectedDate !== yest) {
       customBtn.classList.add('active');
-      customBtn.textContent = state.selectedDate.slice(5);
+      if (customLabel) customLabel.textContent = state.selectedDate.slice(5);
     } else {
       customBtn.classList.remove('active');
-      customBtn.textContent = '補記';
+      if (customLabel) customLabel.textContent = '補記';
     }
   }
 
@@ -3261,17 +3295,20 @@
   });
 
   const customDateInput = document.getElementById('custom-date-input');
-  document.getElementById('custom-date-btn').addEventListener('click', () => {
+  customDateInput.addEventListener('click', () => {
     customDateInput.value = state.selectedDate;
-    if (customDateInput.showPicker) customDateInput.showPicker();
-    else customDateInput.click();
+    if (typeof customDateInput.showPicker === 'function') {
+      try { customDateInput.showPicker(); } catch (_) {}
+    }
   });
-  customDateInput.addEventListener('change', (e) => {
-    if (e.target.value) {
+  function handleCustomDatePicked(e) {
+    if (e.target.value && /^\d{4}-\d{2}-\d{2}$/.test(e.target.value)) {
       state.selectedDate = e.target.value;
       updateDatePills();
     }
-  });
+  }
+  customDateInput.addEventListener('change', handleCustomDatePicked);
+  customDateInput.addEventListener('input', handleCustomDatePicked);
 
   function renderPayPills() {
     const container = document.getElementById('pay-pills');
