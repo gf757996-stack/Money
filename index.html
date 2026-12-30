@@ -8,9 +8,9 @@
   <meta name="apple-mobile-web-app-title" content="極速記賬" />
   <meta name="theme-color" content="#000000" />
   <title>極速記賬</title>
-  <link rel="apple-touch-icon" id="apple-touch-icon" href="" />
-  <link rel="icon" id="app-favicon" type="image/svg+xml" href="" />
-  <link rel="manifest" id="pwa-manifest" href="" />
+  <link rel="apple-touch-icon" id="apple-touch-icon" href="./icon.svg" />
+  <link rel="icon" id="app-favicon" type="image/svg+xml" href="./icon.svg" />
+  <link rel="manifest" id="pwa-manifest" href="./manifest.json" />
   <style>
     :root {
       --bg: #000000;
@@ -385,10 +385,10 @@
 
     .toast-banner {
       position: fixed;
-      top: calc(var(--safe-top) + 10px);
+      bottom: calc(76px + var(--safe-bottom));
       left: 50%;
-      transform: translate(-50%, -20px);
-      background: rgba(28, 28, 30, 0.95);
+      transform: translate(-50%, 16px);
+      background: rgba(28, 28, 30, 0.96);
       backdrop-filter: blur(18px);
       -webkit-backdrop-filter: blur(18px);
       border: 1px solid var(--border-strong);
@@ -405,7 +405,7 @@
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
     }
 
     .toast-banner.show {
@@ -1150,11 +1150,87 @@
       color: var(--text-secondary);
     }
 
+    .amount-left {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .calc-chip {
+      background: rgba(255, 159, 10, 0.14);
+      border: 1px solid rgba(255, 159, 10, 0.34);
+      color: var(--orange);
+      border-radius: 8px;
+      padding: 3px 7px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .calc-chip:active {
+      transform: scale(0.95);
+    }
+
     .amount-value {
       font-size: 30px;
       font-weight: 700;
       font-variant-numeric: tabular-nums;
       letter-spacing: -0.5px;
+    }
+
+    .insight-list {
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .insight-item {
+      font-size: 12px;
+      line-height: 1.45;
+      color: #d1d1d6;
+      background: rgba(255, 255, 255, 0.04);
+      border-radius: 10px;
+      padding: 7px 10px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .recurring-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      padding: 9px 11px;
+      border-radius: 13px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border);
+    }
+
+    .recurring-info {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .recurring-info .r-name {
+      font-size: 13.5px;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .recurring-info .r-meta {
+      font-size: 11px;
+      color: var(--text-secondary);
+      margin-top: 2px;
+    }
+
+    .recurring-actions {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
     }
 
     .keypad {
@@ -1987,7 +2063,11 @@
     <div class="pay-pills" id="pay-pills"></div>
 
     <div class="amount-display">
-      <span class="amount-currency">HK$</span>
+      <div class="amount-left">
+        <span class="amount-currency">HK$</span>
+        <button type="button" class="calc-chip" data-calc="plus10">+10% 加一</button>
+        <button type="button" class="calc-chip" data-calc="half">÷2 AA</button>
+      </div>
       <span class="amount-value" id="amount-display">0</span>
     </div>
 
@@ -2145,6 +2225,42 @@
   </div>
 </dialog>
 
+<!-- DIALOG 5: RECURRING FIXED MONTHLY EXPENSES -->
+<dialog class="app-dialog" id="recurring-dialog" closedby="any">
+  <div class="dialog-header">
+    <h2 class="dialog-title">🔁 每月固定開支範本</h2>
+    <button type="button" class="dialog-close-btn" data-close-dialog="recurring-dialog" aria-label="關閉">✕</button>
+  </div>
+  <div id="recurring-list" class="drilldown-list" style="max-height:34vh;margin-bottom:12px;"></div>
+  <div style="border-top:1px solid var(--border);padding-top:11px;">
+    <div style="font-size:12px;font-weight:700;color:var(--text-secondary);margin-bottom:8px;">新增固定月費項目</div>
+    <div class="form-field" style="display:grid;grid-template-columns:1.3fr 1fr;gap:6px;margin-bottom:7px;">
+      <input type="text" id="rec-merchant" class="dialog-input" placeholder="項目（如電話費/Spotify）" maxlength="30" />
+      <input type="number" id="rec-amount" class="dialog-input" placeholder="金額 HK$" step="0.1" inputmode="decimal" />
+    </div>
+    <div class="form-field" style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px;">
+      <select id="rec-cat" class="dialog-select">
+        <option value="other">📦 其他</option>
+        <option value="entertainment">🎮 娛樂</option>
+        <option value="transport">🚇 交通</option>
+        <option value="food">🍜 飲食</option>
+        <option value="shopping">🛍️ 購物</option>
+      </select>
+      <select id="rec-pay" class="dialog-select">
+        <option value="銀行卡 / Apple Pay">銀行卡</option>
+        <option value="八達通">八達通</option>
+        <option value="AlipayHK / WeChat Pay">電子支付</option>
+        <option value="現金">現金</option>
+      </select>
+    </div>
+    <button type="button" class="btn-primary-soft" id="add-rec-btn" style="width:100%;padding:10px;">+ 加入固定開支清單</button>
+  </div>
+  <div class="dialog-actions">
+    <button type="button" class="dialog-btn cancel" data-close-dialog="recurring-dialog">關閉</button>
+    <button type="button" class="dialog-btn confirm" id="log-all-rec-btn">一鍵入帳未記項目</button>
+  </div>
+</dialog>
+
 <script>
   // Normalize 127.0.0.1 to localhost for Firebase Auth domain pre-authorization
   (function enforceLocalhostForAuth() {
@@ -2155,24 +2271,13 @@
     }
   })();
 
-  // Setup PWA Icon & Manifest dynamically
+  // Register Service Worker for offline MTR tunnel support
   (function setupPWA() {
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="112" fill="#000000"/><circle cx="256" cy="256" r="170" fill="#0a84ff" fill-opacity="0.2"/><text x="256" y="315" font-size="210" text-anchor="middle" fill="#ffffff" font-family="-apple-system, sans-serif" font-weight="bold">$</text></svg>`;
-    const iconUrl = 'data:image/svg+xml;base64,' + btoa(svg);
-    document.getElementById('apple-touch-icon').href = iconUrl;
-    const fav = document.getElementById('app-favicon');
-    if (fav) fav.href = iconUrl;
-    const manifest = {
-      name: '極速記賬',
-      short_name: '極速記賬',
-      start_url: '.',
-      display: 'standalone',
-      background_color: '#000000',
-      theme_color: '#000000',
-      icons: [{ src: iconUrl, sizes: '512x512', type: 'image/svg+xml' }]
-    };
-    const blob = new Blob([JSON.stringify(manifest)], { type: 'application/json' });
-    document.getElementById('pwa-manifest').href = URL.createObjectURL(blob);
+    if ('serviceWorker' in navigator && (window.location.protocol === 'https:' || window.location.hostname === 'localhost')) {
+      navigator.serviceWorker.register('./sw.js').catch((err) => {
+        console.warn('SW registration skipped:', err);
+      });
+    }
   })();
 
   const FIREBASE_CONFIG = {
@@ -2237,7 +2342,8 @@
     LAST_PAY: 'hk_quick_expense_last_pay_v1',
     PENDING_OPS: 'hk_quick_expense_pending_ops_v1',
     BUDGET: 'hk_quick_expense_budget_v1',
-    BUDGET_DIRTY: 'hk_quick_expense_budget_dirty_v1'
+    BUDGET_DIRTY: 'hk_quick_expense_budget_dirty_v1',
+    RECURRING: 'hk_quick_expense_recurring_v1'
   };
 
   const HOME_PAGE_SIZE = 50;
@@ -2702,6 +2808,12 @@
 
     updateSyncPillUI();
     renderPtfssReminderBanner();
+
+    const unnotedChip = document.querySelector('#home-filter-chips [data-filter="other_unnoted"]');
+    if (unnotedChip) {
+      const unnotedTotal = state.txs.filter(t => (t.merchant === 'Other' || t.merchant === '雜項') && !t.note.trim()).length;
+      unnotedChip.textContent = unnotedTotal > 0 ? `待補註 (${unnotedTotal})` : '待補註';
+    }
 
     const filtered = getFilteredHomeTxs();
     document.getElementById('tx-count-label').textContent = `${filtered.length} 筆`;
@@ -3192,6 +3304,26 @@
     });
   });
 
+  document.querySelectorAll('[data-calc]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const cur = parseFloat(state.amountStr);
+      if (!(cur > 0)) {
+        showToast('請先輸入金額再計算');
+        return;
+      }
+      let nextVal = cur;
+      if (btn.dataset.calc === 'plus10') {
+        nextVal = Math.round(cur * 1.1 * 10) / 10;
+        showToast(`已計加一服務費：${formatMoney(nextVal)}`);
+      } else if (btn.dataset.calc === 'half') {
+        nextVal = Math.round((cur / 2) * 10) / 10;
+        showToast(`已計 AA 除二：${formatMoney(nextVal)}`);
+      }
+      state.amountStr = String(nextVal);
+      updateAmountDisplay();
+    });
+  });
+
   function upsertTransactionsLocalAndCloud(txArray) {
     const cleanList = txArray.map(normalizeTx).filter(Boolean);
     if (cleanList.length === 0) return 0;
@@ -3550,6 +3682,44 @@
         ? 'var(--green)'
         : (projectedSurplus >= 1000 ? 'var(--orange)' : 'var(--danger)');
 
+      // Smart Run-Rate Pace & Insights + Special Reserve Jar
+      const nowObj = new Date();
+      const isCurrentStatsMonth = state.statsYear === nowObj.getFullYear() && state.statsMonth === (nowObj.getMonth() + 1);
+      const daysInViewedMonth = getDaysInMonth(state.statsYear, state.statsMonth);
+      const daysElapsed = isCurrentStatsMonth ? Math.max(1, nowObj.getDate()) : daysInViewedMonth;
+      const runRateRegular = Math.round((regularSum / daysElapsed) * daysInViewedMonth);
+      const runRateSurplus = Math.round(state.budget.monthlyIncome - runRateRegular - specialSum + ptfssSubsidy);
+
+      const distinctMonthsCount = Math.max(1, new Set(state.txs.filter(t => !t.isTransfer).map(t => t.date.slice(0, 7))).size);
+      const cumulativeSpecialSpent = state.txs.filter(t => !t.isTransfer && t.excludeFromBudget).reduce((s, t) => s + t.amount, 0);
+      const reserveJarBalance = Math.round((state.budget.specialReserve * distinctMonthsCount) - cumulativeSpecialSpent);
+
+      const insightItems = [];
+      if (isCurrentStatsMonth && regularSum > 0) {
+        const paceStatus = runRateSurplus >= state.budget.savingsTarget
+          ? `達標（目標存 ${formatMoney(state.budget.savingsTarget)}）`
+          : `較目標少 ${formatMoney(state.budget.savingsTarget - runRateSurplus)}`;
+        insightItems.push(`📈 照首 ${daysElapsed} 日消費速度推算，月底常態支出約 <strong>${formatMoney(runRateRegular)}</strong>，預計結餘 <strong>${formatMoney(runRateSurplus)}</strong>（${paceStatus}）。`);
+      }
+      if (ranks.length > 0) {
+        const [topName, topInfo] = ranks[0];
+        const topPct = scopedTotal > 0 ? Math.round((topInfo.sum / scopedTotal) * 100) : 0;
+        insightItems.push(`🔥 本月最大消費商戶為 <strong>${escapeHtml(topName)}</strong>（${topInfo.count} 次共 ${formatMoney(topInfo.sum)}，佔 ${topPct}%）。`);
+      }
+      const unnotedOtherCount = rawMonthTxs.filter(t => (t.merchant === 'Other' || t.merchant === '雜項') && !t.note.trim()).length;
+      if (unnotedOtherCount > 0) {
+        insightItems.push(`📝 本月有 <strong>${unnotedOtherCount} 筆</strong>未填備註的「Other／雜項」，回首頁點「待補註」可快速整理。`);
+      }
+      if (state.budget.specialReserve > 0) {
+        const jarColor = reserveJarBalance >= 0 ? 'var(--green)' : 'var(--orange)';
+        insightItems.push(`🎯 大額專款儲蓄罐：累計撥備 ${formatMoney(state.budget.specialReserve * distinctMonthsCount)}（${distinctMonthsCount} 個月），已動用 ${formatMoney(cumulativeSpecialSpent)}，淨結餘 <strong style="color:${jarColor};">${formatMoney(reserveJarBalance)}</strong>。`);
+      }
+
+      const pendingRecurringCount = loadRecurringTemplates().filter(r => !isRecurringLoggedInMonth(r, getTodayStr(0).slice(0, 7))).length;
+      const recBtnText = pendingRecurringCount > 0
+        ? `🔁 每月固定開支範本（本月 ${pendingRecurringCount} 筆待入帳）`
+        : '🔁 每月固定開支範本（本月已全數入帳）';
+
       container.innerHTML = `
         <div class="scope-bar">
           <div class="filter-chips">
@@ -3574,10 +3744,11 @@
               <div class="m-val" style="color:${specialSum > 0 ? '#ff6482' : 'var(--text-secondary)'};">${formatMoney(Math.round(specialSum))}</div>
             </div>
             <div class="budget-metric-box">
-              <div class="m-label">預計空餘(連交津)</div>
+              <div class="m-label">帳面空餘(連交津)</div>
               <div class="m-val" style="color:${surplusColor};">${formatMoney(Math.round(projectedSurplus))}</div>
             </div>
           </div>
+          ${insightItems.length ? `<div class="insight-list">${insightItems.map(line => `<div class="insight-item">${line}</div>`).join('')}</div>` : ''}
         </div>
 
         <div class="glass-card stat-card">
@@ -3637,6 +3808,7 @@
 
         <div class="action-buttons">
           <button type="button" class="btn-primary-soft" data-stats-action="budget">⚙️ 設定每月零用與儲蓄目標</button>
+          <button type="button" class="btn-primary-soft" data-stats-action="recurring">${recBtnText}</button>
           <button type="button" class="btn-purple-soft" data-stats-action="import">📥 批次匯入（八達通文字／CSV）& iOS 捷徑</button>
           <button type="button" class="btn-primary-soft" data-stats-action="export">📤 匯出全部紀錄 CSV 備份</button>
           <button type="button" class="btn-cloud" data-stats-action="cloud">${cloudBtnLabel}</button>
@@ -3722,11 +3894,157 @@
     if (actionBtn) {
       const act = actionBtn.dataset.statsAction;
       if (act === 'budget') openBudgetSettings();
+      else if (act === 'recurring') openRecurringDialog();
       else if (act === 'import') openImportDialog();
       else if (act === 'export') exportCSV();
       else if (act === 'cloud' && window.handleCloudAction) window.handleCloudAction();
       else if (act === 'clear') clearAllData();
     }
+  });
+
+  // Recurring Fixed Monthly Expenses (local templates -> synced transactions)
+  function loadRecurringTemplates() {
+    try {
+      const parsed = JSON.parse(localStorage.getItem(STORAGE_KEYS.RECURRING) || 'null');
+      if (Array.isArray(parsed)) return parsed;
+    } catch (_) {}
+    return [
+      { id: 'rec_phone', categoryId: 'other', merchant: '電話月費', amount: 88, payment: '銀行卡 / Apple Pay', note: '固定月費' },
+      { id: 'rec_sub', categoryId: 'entertainment', merchant: '串流／雲端訂閱', amount: 38, payment: '銀行卡 / Apple Pay', note: '固定月費' }
+    ];
+  }
+
+  function saveRecurringTemplates(list) {
+    localStorage.setItem(STORAGE_KEYS.RECURRING, JSON.stringify(list));
+  }
+
+  function isRecurringLoggedInMonth(rec, ym) {
+    return state.txs.some(t =>
+      t.date.startsWith(ym) &&
+      t.merchant === rec.merchant &&
+      Math.abs(t.amount - Number(rec.amount)) < 0.01
+    );
+  }
+
+  function renderRecurringList() {
+    const list = loadRecurringTemplates();
+    const ym = getTodayStr(0).slice(0, 7);
+    const container = document.getElementById('recurring-list');
+    if (!container) return;
+
+    if (list.length === 0) {
+      container.innerHTML = `<div class="empty-state" style="padding:18px;">暫無固定開支範本，可在下方新增</div>`;
+      return;
+    }
+
+    const frag = document.createDocumentFragment();
+    for (const rec of list) {
+      const logged = isRecurringLoggedInMonth(rec, ym);
+      const cat = CATEGORIES.find(c => c.id === rec.categoryId) || CATEGORIES[4];
+
+      const row = document.createElement('div');
+      row.className = 'recurring-row';
+
+      const info = document.createElement('div');
+      info.className = 'recurring-info';
+      info.innerHTML = `<div class="r-name">${cat.emoji} ${escapeHtml(rec.merchant)} · <strong>${formatMoney(rec.amount)}</strong></div>` +
+        `<div class="r-meta">${escapeHtml(rec.payment)} · ${logged ? '<span style="color:var(--green);">本月已入帳</span>' : '<span style="color:var(--orange);">本月未入帳</span>'}</div>`;
+
+      const actions = document.createElement('div');
+      actions.className = 'recurring-actions';
+
+      const logBtn = document.createElement('button');
+      logBtn.type = 'button';
+      logBtn.className = logged ? 'sheet-action-btn' : 'quick-amt-pill';
+      logBtn.textContent = logged ? '再記一筆' : '入帳';
+      logBtn.addEventListener('click', () => {
+        upsertTransactionsLocalAndCloud([{
+          id: String(Date.now()),
+          categoryId: rec.categoryId,
+          merchant: rec.merchant,
+          amount: Number(rec.amount),
+          payment: rec.payment,
+          date: getTodayStr(0),
+          note: rec.note || '固定月費',
+          excludeFromBudget: false,
+          isTransfer: false
+        }]);
+        renderRecurringList();
+        showToast(`✅ 已入帳：${rec.merchant} ${formatMoney(rec.amount)}`);
+      });
+
+      const delBtn = document.createElement('button');
+      delBtn.type = 'button';
+      delBtn.className = 'tx-del';
+      delBtn.setAttribute('aria-label', `刪除範本 ${rec.merchant}`);
+      delBtn.textContent = '✕';
+      delBtn.addEventListener('click', () => {
+        saveRecurringTemplates(list.filter(item => item.id !== rec.id));
+        renderRecurringList();
+        if (state.activePage === 'stats') renderStats();
+      });
+
+      actions.append(logBtn, delBtn);
+      row.append(info, actions);
+      frag.append(row);
+    }
+    container.replaceChildren(frag);
+  }
+
+  function openRecurringDialog() {
+    renderRecurringList();
+    openDialogModal('recurring-dialog');
+  }
+
+  document.getElementById('add-rec-btn').addEventListener('click', () => {
+    const merchant = document.getElementById('rec-merchant').value.trim().slice(0, 40);
+    const amount = Math.round(Number(document.getElementById('rec-amount').value) * 100) / 100;
+    const categoryId = document.getElementById('rec-cat').value;
+    const payment = document.getElementById('rec-pay').value;
+    if (!merchant || !(amount > 0 && amount <= 10000000)) {
+      showToast('請輸入有效的項目名稱及金額');
+      return;
+    }
+    const list = loadRecurringTemplates();
+    list.push({
+      id: `rec_${Date.now()}`,
+      categoryId: VALID_CATEGORY_IDS.has(categoryId) ? categoryId : 'other',
+      merchant,
+      amount,
+      payment: PAYMENT_METHODS.includes(payment) ? payment : PAYMENT_METHODS[3],
+      note: '固定月費'
+    });
+    saveRecurringTemplates(list);
+    document.getElementById('rec-merchant').value = '';
+    document.getElementById('rec-amount').value = '';
+    renderRecurringList();
+    if (state.activePage === 'stats') renderStats();
+    showToast('✅ 已新增每月固定開支範本');
+  });
+
+  document.getElementById('log-all-rec-btn').addEventListener('click', () => {
+    const list = loadRecurringTemplates();
+    const ym = getTodayStr(0).slice(0, 7);
+    const pending = list.filter(rec => !isRecurringLoggedInMonth(rec, ym));
+    if (pending.length === 0) {
+      showToast('本月全部固定開支已入帳');
+      return;
+    }
+    const baseTs = Date.now();
+    const toAdd = pending.map((rec, i) => ({
+      id: `${baseTs}${String(i).padStart(2, '0')}`,
+      categoryId: rec.categoryId,
+      merchant: rec.merchant,
+      amount: Number(rec.amount),
+      payment: rec.payment,
+      date: getTodayStr(0),
+      note: rec.note || '固定月費',
+      excludeFromBudget: false,
+      isTransfer: false
+    }));
+    upsertTransactionsLocalAndCloud(toAdd);
+    renderRecurringList();
+    showToast(`✅ 已一鍵入帳 ${toAdd.length} 筆本月固定開支`);
   });
 
   // CSV Export & Import + Octopus Text Batch Parser + iOS Shortcut URL

@@ -1,0 +1,20 @@
+{
+  "name": "極速記賬",
+  "short_name": "極速記賬",
+  "description": "個人極速記賬 iOS PWA — 支援預算進度、香港交通補貼試算、離線記賬與雲端即時同步",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#000000",
+  "theme_color": "#000000",
+  "lang": "zh-HK",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
