@@ -8,8 +8,9 @@
   <meta name="apple-mobile-web-app-title" content="極速記賬" />
   <meta name="theme-color" content="#000000" />
   <title>極速記賬</title>
-  <link rel="apple-touch-icon" id="apple-touch-icon" href="./icon.svg" />
+  <link rel="apple-touch-icon" sizes="180x180" id="apple-touch-icon" href="./icon-180.png" />
   <link rel="icon" id="app-favicon" type="image/svg+xml" href="./icon.svg" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
   <link rel="manifest" id="pwa-manifest" href="./manifest.json" />
   <style>
     :root {
@@ -4118,12 +4119,35 @@
     return { merchant: cleaned.slice(0, 40) || 'Other', categoryId: 'food' };
   }
 
-  function isLikelyDuplicate(candidate) {
-    return state.txs.some(t =>
-      t.date === candidate.date &&
-      t.merchant === candidate.merchant &&
-      Math.abs(t.amount - candidate.amount) < 0.005
-    );
+  function isValidYmd(year, month, day) {
+    if (month < 1 || month > 12 || day < 1 || day > 31) return false;
+    const d = new Date(Date.UTC(year, month - 1, day));
+    return d.getUTCFullYear() === year && (d.getUTCMonth() + 1) === month && d.getUTCDate() === day;
+  }
+
+  function buildTxCountMap() {
+    const counts = new Map();
+    for (const t of state.txs) {
+      const key = `${t.date}|${t.merchant}|${Number(t.amount).toFixed(2)}`;
+      counts.set(key, (counts.get(key) || 0) + 1);
+    }
+    return counts;
+  }
+
+  function findAmountToken(line) {
+    // 1. Prefer explicit currency-prefixed tokens (e.g. -HK$3.2, $24.8), taking the last one on the line
+    const currencyMatches = [...line.matchAll(/[-+]?\s*(?:HK\$|\$)\s*(\d+(?:\.\d{1,2})?)/gi)];
+    if (currencyMatches.length > 0) {
+      const m = currencyMatches[currencyMatches.length - 1];
+      return { value: parseFloat(m[1]), index: m.index, length: m[0].length };
+    }
+    // 2. Fallback: take the LAST standalone number token so bus routes (e.g. "巴士 968 24.8") aren't grabbed
+    const numMatches = [...line.matchAll(/(?:^|\s)([-+]?\d+(?:\.\d{1,2})?)(?=\s|$)/g)];
+    if (numMatches.length > 0) {
+      const m = numMatches[numMatches.length - 1];
+      return { value: Math.abs(parseFloat(m[1])), index: m.index, length: m[0].length };
+    }
+    return null;
   }
 
   function parsePastedTransactions(rawText, fallbackDate) {
@@ -4132,6 +4156,7 @@
     let activeDate = /^\d{4}-\d{2}-\d{2}$/.test(fallbackDate) ? fallbackDate : getTodayStr(0);
     const parsed = [];
     const baseTs = Date.now();
+    const existingCounts = buildTxCountMap();
 
     for (let i = 0; i < lines.length; i++) {
       let line = lines[i];
@@ -4139,12 +4164,18 @@
       // Standalone date header line (e.g. "2026-12-29" or "2026年12月29日" or "12月29日")
       const fullDateOnly = line.match(/^(\d{4})[-/年](\d{1,2})[-/月](\d{1,2})日?$/);
       if (fullDateOnly) {
-        activeDate = `${fullDateOnly[1]}-${fullDateOnly[2].padStart(2, '0')}-${fullDateOnly[3].padStart(2, '0')}`;
+        const y = Number(fullDateOnly[1]), m = Number(fullDateOnly[2]), d = Number(fullDateOnly[3]);
+        if (isValidYmd(y, m, d)) {
+          activeDate = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+        }
         continue;
       }
       const shortDateOnly = line.match(/^(\d{1,2})[-/月](\d{1,2})日?$/);
       if (shortDateOnly) {
-        activeDate = `${curYear}-${shortDateOnly[1].padStart(2, '0')}-${shortDateOnly[2].padStart(2, '0')}`;
+        const m = Number(shortDateOnly[1]), d = Number(shortDateOnly[2]);
+        if (isValidYmd(curYear, m, d)) {
+          activeDate = `${curYear}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+        }
         continue;
       }
 
@@ -4152,25 +4183,30 @@
       let rowDate = activeDate;
       const leadFull = line.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})\s+(.+)$/);
       if (leadFull) {
-        rowDate = `${leadFull[1]}-${leadFull[2].padStart(2, '0')}-${leadFull[3].padStart(2, '0')}`;
-        line = leadFull[4].trim();
+        const y = Number(leadFull[1]), m = Number(leadFull[2]), d = Number(leadFull[3]);
+        if (isValidYmd(y, m, d)) {
+          rowDate = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+          line = leadFull[4].trim();
+        }
       } else {
         const leadShort = line.match(/^(\d{1,2})[-/](\d{1,2})\s+(.+)$/);
         if (leadShort) {
-          rowDate = `${curYear}-${leadShort[1].padStart(2, '0')}-${leadShort[2].padStart(2, '0')}`;
-          line = leadShort[3].trim();
+          const m = Number(leadShort[1]), d = Number(leadShort[2]);
+          if (isValidYmd(curYear, m, d)) {
+            rowDate = `${curYear}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+            line = leadShort[3].trim();
+          }
         }
       }
 
-      // Find amount token (e.g., -HK$3.2, $16.5, 52)
-      const amtMatch = line.match(/(?:[-+]?\s*(?:HK\$|\$)\s*(\d+(?:\.\d{1,2})?))|(?:(?:^|\s)[-+]?(\d+(?:\.\d{1,2})?)(?=\s|$))/i);
-      if (!amtMatch) continue;
+      const amtToken = findAmountToken(line);
+      if (!amtToken) continue;
 
-      const amtVal = parseFloat(amtMatch[1] ?? amtMatch[2]);
+      const amtVal = amtToken.value;
       if (!(amtVal > 0 && amtVal <= 100000000)) continue;
 
-      const beforeAmt = line.slice(0, amtMatch.index).trim();
-      const afterAmt = line.slice(amtMatch.index + amtMatch[0].length).trim();
+      const beforeAmt = line.slice(0, amtToken.index).trim();
+      const afterAmt = line.slice(amtToken.index + amtToken.length).trim();
       const merchantRaw = beforeAmt || afterAmt || 'Other';
       const noteRaw = beforeAmt && afterAmt ? afterAmt : '';
 
@@ -4187,7 +4223,11 @@
         excludeFromBudget: false,
         isTransfer
       };
-      parsed.push({ tx, duplicate: isLikelyDuplicate(tx) });
+      const dupKey = `${tx.date}|${tx.merchant}|${tx.amount.toFixed(2)}`;
+      const existingLeft = existingCounts.get(dupKey) || 0;
+      const isDup = existingLeft > 0;
+      if (isDup) existingCounts.set(dupKey, existingLeft - 1);
+      parsed.push({ tx, duplicate: isDup });
     }
     return parsed;
   }

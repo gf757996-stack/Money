@@ -1,9 +1,12 @@
-const CACHE_NAME = 'hk-quick-expense-v2';
+const CACHE_NAME = 'hk-quick-expense-v3';
 const CORE_ASSETS = [
   './',
   './index.html',
   './manifest.json',
-  './icon.svg'
+  './icon.svg',
+  './icon-180.png',
+  './icon-192.png',
+  './icon-512.png'
 ];
 
 self.addEventListener('install', (event) => {
