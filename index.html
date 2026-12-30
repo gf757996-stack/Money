@@ -2,20 +2,21 @@
 <html lang="zh-HK">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="極速記賬" />
   <meta name="theme-color" content="#000000" />
   <title>極速記賬</title>
-  <link rel="apple-touch-icon" id="apple-touch-icon" href="" />
-  <link rel="manifest" id="pwa-manifest" href="" />
+  <link rel="apple-touch-icon" id="apple-touch-icon" href="./icon.svg" />
+  <link rel="icon" id="app-favicon" type="image/svg+xml" href="./icon.svg" />
+  <link rel="manifest" id="pwa-manifest" href="./manifest.json" />
   <style>
     :root {
       --bg: #000000;
-      --card: rgba(28, 28, 30, 0.72);
+      --card: rgba(28, 28, 30, 0.76);
       --card-solid: #1c1c1e;
-      --card-elevated: rgba(44, 44, 46, 0.85);
+      --card-elevated: rgba(44, 44, 46, 0.88);
       --border: rgba(255, 255, 255, 0.08);
       --border-strong: rgba(255, 255, 255, 0.16);
       --text: #ffffff;
@@ -24,11 +25,15 @@
       --accent: #0a84ff;
       --accent-soft: rgba(10, 132, 255, 0.18);
       --green: #30d158;
+      --green-soft: rgba(48, 209, 88, 0.15);
       --orange: #ff9f0a;
+      --orange-soft: rgba(255, 159, 10, 0.16);
       --pink: #ff375f;
+      --pink-soft: rgba(255, 55, 95, 0.16);
       --purple: #bf5af2;
       --teal: #64d2ff;
       --danger: #ff453a;
+      --danger-soft: rgba(255, 69, 58, 0.16);
       --safe-top: env(safe-area-inset-top, 20px);
       --safe-bottom: env(safe-area-inset-bottom, 20px);
     }
@@ -51,9 +56,27 @@
       touch-action: manipulation;
     }
 
-    input {
+    input, textarea, select {
       user-select: text;
       -webkit-user-select: text;
+      font-family: inherit;
+    }
+
+    button {
+      font-family: inherit;
+      touch-action: manipulation;
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
     }
 
     .app-shell {
@@ -69,7 +92,7 @@
       flex: 1;
       flex-direction: column;
       overflow: hidden;
-      padding: 12px 16px 8px;
+      padding: 10px 16px 8px;
     }
 
     .page.active {
@@ -84,30 +107,97 @@
       border-radius: 22px;
     }
 
-    /* Summary Card */
+    /* Custom Native <progress> Styling (Modern Web Guidance) */
+    progress.custom-progress {
+      appearance: none;
+      border: 0 solid;
+      overflow: clip;
+      width: 100%;
+      height: 7px;
+      display: block;
+      --progress-bar-radius: 1e5px;
+      border-radius: var(--progress-bar-radius);
+      background: var(--progress-bar-track, rgba(255, 255, 255, 0.1));
+    }
+
+    progress.custom-progress::-webkit-progress-bar {
+      background: transparent;
+    }
+
+    progress.custom-progress::-webkit-progress-value {
+      background: var(--progress-bar-fill, var(--accent));
+      border-radius: var(--progress-bar-radius);
+      transition: inline-size 0.25s ease;
+    }
+
+    progress.custom-progress::-moz-progress-bar {
+      background: var(--progress-bar-fill, var(--accent));
+      border-radius: var(--progress-bar-radius);
+      transition: inline-size 0.25s ease;
+    }
+
+    /* Summary & Budget Card */
     .summary-card {
-      padding: 16px 20px;
-      margin-bottom: 12px;
+      padding: 14px 16px;
+      margin-bottom: 10px;
       flex-shrink: 0;
       display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .summary-top {
+      display: flex;
       justify-content: space-between;
-      align-items: flex-end;
-      gap: 12px;
+      align-items: flex-start;
+      gap: 10px;
     }
 
     .summary-main .label {
       font-size: 12px;
       color: var(--text-secondary);
-      letter-spacing: 0.4px;
-      margin-bottom: 4px;
+      letter-spacing: 0.3px;
+      margin-bottom: 3px;
     }
 
     .summary-main .amount {
-      font-size: 34px;
+      font-size: 31px;
       font-weight: 700;
       font-variant-numeric: tabular-nums;
       letter-spacing: -0.8px;
-      line-height: 1.1;
+      line-height: 1.08;
+    }
+
+    .summary-extra-badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      margin-top: 5px;
+    }
+
+    .summary-extra-badges:empty {
+      display: none;
+    }
+
+    .mini-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      padding: 2px 7px;
+      border-radius: 7px;
+      font-size: 10px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .mini-tag.special {
+      background: var(--pink-soft);
+      color: #ff6482;
+    }
+
+    .mini-tag.transfer {
+      background: rgba(100, 210, 255, 0.14);
+      color: var(--teal);
     }
 
     .summary-sub {
@@ -116,22 +206,34 @@
       flex-direction: column;
       align-items: flex-end;
       gap: 6px;
+      flex-shrink: 0;
     }
 
-    .summary-sub .label {
+    .pill-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .action-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px 9px;
+      border-radius: 999px;
+      border: 1px solid var(--border-strong);
+      background: rgba(255, 255, 255, 0.06);
+      color: #e5e5ea;
       font-size: 11px;
-      color: var(--text-secondary);
-      margin-bottom: 2px;
-    }
-
-    .summary-sub .amount {
-      font-size: 18px;
       font-weight: 600;
-      color: var(--teal);
-      font-variant-numeric: tabular-nums;
+      cursor: pointer;
+      white-space: nowrap;
     }
 
-    /* Cloud Sync Pill & Banner */
+    .action-pill:active {
+      transform: scale(0.96);
+    }
+
     .sync-pill {
       display: inline-flex;
       align-items: center;
@@ -172,22 +274,93 @@
       flex-shrink: 0;
     }
 
-    .auth-fallback-banner {
+    .today-metrics {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 1px;
+    }
+
+    .today-metrics .today-line {
+      font-size: 12px;
+      color: var(--text-secondary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .today-metrics .today-val {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--teal);
+    }
+
+    .today-metrics .safe-line {
+      font-size: 11px;
+      color: var(--text-secondary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .budget-bar-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      padding-top: 8px;
+      border-top: 1px solid var(--border);
+    }
+
+    .budget-bar-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 8px;
+      font-size: 11.5px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .budget-remain {
+      font-weight: 700;
+      color: var(--green);
+    }
+
+    .budget-remain.warn {
+      color: var(--orange);
+    }
+
+    .budget-remain.over {
+      color: var(--danger);
+    }
+
+    .budget-cap-info {
+      color: var(--text-secondary);
+      white-space: nowrap;
+    }
+
+    /* Banners */
+    .auth-fallback-banner,
+    .ptfss-banner {
       display: none;
-      margin-bottom: 10px;
-      padding: 10px 14px;
+      margin-bottom: 8px;
+      padding: 9px 12px;
       border-radius: 14px;
-      background: rgba(10, 132, 255, 0.16);
-      border: 1px solid rgba(10, 132, 255, 0.38);
       font-size: 12px;
       color: var(--text);
       align-items: center;
       justify-content: space-between;
-      gap: 10px;
+      gap: 8px;
       flex-shrink: 0;
     }
 
-    .auth-fallback-banner.visible {
+    .auth-fallback-banner {
+      background: rgba(10, 132, 255, 0.16);
+      border: 1px solid rgba(10, 132, 255, 0.38);
+    }
+
+    .ptfss-banner {
+      background: var(--green-soft);
+      border: 1px solid rgba(48, 209, 88, 0.35);
+    }
+
+    .auth-fallback-banner.visible,
+    .ptfss-banner.visible {
       display: flex;
     }
 
@@ -198,12 +371,24 @@
       white-space: nowrap;
     }
 
+    .ptfss-dismiss-btn {
+      background: rgba(48, 209, 88, 0.2);
+      border: none;
+      color: var(--green);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 4px 8px;
+      border-radius: 8px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
     .toast-banner {
       position: fixed;
-      top: calc(var(--safe-top) + 10px);
+      bottom: calc(76px + var(--safe-bottom));
       left: 50%;
-      transform: translate(-50%, -20px);
-      background: rgba(28, 28, 30, 0.94);
+      transform: translate(-50%, 16px);
+      background: rgba(28, 28, 30, 0.96);
       backdrop-filter: blur(18px);
       -webkit-backdrop-filter: blur(18px);
       border: 1px solid var(--border-strong);
@@ -215,9 +400,12 @@
       opacity: 0;
       pointer-events: none;
       transition: opacity 0.22s ease, transform 0.22s ease;
-      z-index: 100;
+      z-index: 120;
+      max-width: 92vw;
       white-space: nowrap;
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
     }
 
     .toast-banner.show {
@@ -225,21 +413,94 @@
       transform: translate(-50%, 0);
     }
 
-    /* Recent Transactions List */
-    .section-header {
+    /* Search & Filter Toolbar */
+    .home-toolbar {
       display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin: 4px 4px 8px;
+      flex-direction: column;
+      gap: 7px;
+      margin-bottom: 8px;
       flex-shrink: 0;
     }
 
-    .section-title {
-      font-size: 13px;
-      font-weight: 600;
-      color: var(--text-secondary);
+    .search-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
     }
 
+    .search-input-wrap {
+      position: relative;
+      flex: 1;
+      min-width: 0;
+    }
+
+    .search-input {
+      width: 100%;
+      background: rgba(28, 28, 30, 0.72);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 6px 11px;
+      color: var(--text);
+      font-size: 16px;
+      line-height: 1.25;
+      outline: none;
+    }
+
+    .search-input::placeholder {
+      color: var(--text-tertiary);
+      font-size: 13px;
+    }
+
+    .search-input:focus {
+      border-color: rgba(10, 132, 255, 0.55);
+    }
+
+    .filter-chips-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .filter-chips {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+
+    .filter-chips::-webkit-scrollbar {
+      display: none;
+    }
+
+    .chip-btn {
+      background: rgba(28, 28, 30, 0.75);
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 999px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .chip-btn.active {
+      background: var(--accent-soft);
+      border-color: rgba(10, 132, 255, 0.45);
+      color: var(--accent);
+    }
+
+    .tx-count-readout {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      white-space: nowrap;
+      flex-shrink: 0;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Recent Transactions List */
     .tx-list {
       flex: 1;
       overflow-y: auto;
@@ -247,7 +508,7 @@
       padding-bottom: 8px;
       display: flex;
       flex-direction: column;
-      gap: 8px;
+      gap: 7px;
     }
 
     .tx-list::-webkit-scrollbar {
@@ -255,18 +516,26 @@
     }
 
     .tx-item {
-      padding: 12px 14px;
+      padding: 11px 13px;
       display: flex;
       align-items: center;
       justify-content: space-between;
       border-radius: 16px;
-      background: rgba(28, 28, 30, 0.55);
+      background: rgba(28, 28, 30, 0.56);
       border: 1px solid var(--border);
-      transition: transform 0.12s ease;
+      cursor: pointer;
+      transition: transform 0.12s ease, background 0.12s ease;
     }
 
     .tx-item:active {
       transform: scale(0.985);
+      background: rgba(44, 44, 46, 0.75);
+    }
+
+    /* Deferred rendering only for off-screen items strictly below the fold */
+    .tx-item.deferred {
+      content-visibility: auto;
+      contain-intrinsic-size: auto none auto 62px;
     }
 
     .tx-left {
@@ -274,6 +543,7 @@
       align-items: center;
       gap: 11px;
       min-width: 0;
+      flex: 1;
     }
 
     .tx-icon {
@@ -290,6 +560,7 @@
 
     .tx-info {
       min-width: 0;
+      flex: 1;
     }
 
     .tx-merchant {
@@ -317,13 +588,33 @@
       background: rgba(255, 255, 255, 0.08);
       color: #d1d1d6;
       font-size: 10px;
+      font-weight: 600;
+    }
+
+    .badge.special {
+      background: var(--pink-soft);
+      color: #ff6482;
+    }
+
+    .badge.transfer {
+      background: rgba(100, 210, 255, 0.14);
+      color: var(--teal);
+    }
+
+    .tx-note-text {
+      color: #d1d1d6;
+      max-width: 150px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
 
     .tx-right {
       display: flex;
       align-items: center;
-      gap: 10px;
+      gap: 8px;
       flex-shrink: 0;
+      margin-left: 8px;
     }
 
     .tx-amount {
@@ -333,19 +624,37 @@
       color: var(--text);
     }
 
+    .tx-amount.transfer {
+      color: var(--teal);
+    }
+
     .tx-del {
       background: none;
       border: none;
       color: var(--text-tertiary);
-      font-size: 15px;
-      padding: 4px;
+      font-size: 14px;
+      padding: 6px;
       cursor: pointer;
+      border-radius: 8px;
+    }
+
+    .load-more-btn {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+      border-radius: 14px;
+      padding: 11px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      text-align: center;
+      flex-shrink: 0;
     }
 
     /* Thumb Zone Categories */
     .thumb-zone {
       flex-shrink: 0;
-      padding-top: 10px;
+      padding-top: 8px;
     }
 
     .cat-grid {
@@ -360,12 +669,12 @@
       -webkit-backdrop-filter: blur(20px);
       border: 1px solid var(--border);
       border-radius: 18px;
-      padding: 12px 4px;
+      padding: 11px 4px;
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      gap: 5px;
+      gap: 4px;
       color: var(--text);
       cursor: pointer;
       transition: transform 0.1s ease, background 0.15s ease;
@@ -377,7 +686,7 @@
     }
 
     .cat-btn .emoji {
-      font-size: 24px;
+      font-size: 23px;
       line-height: 1;
     }
 
@@ -394,7 +703,7 @@
       right: 0;
       height: calc(64px + var(--safe-bottom));
       padding-bottom: var(--safe-bottom);
-      background: rgba(18, 18, 20, 0.82);
+      background: rgba(18, 18, 20, 0.84);
       backdrop-filter: blur(24px);
       -webkit-backdrop-filter: blur(24px);
       border-top: 1px solid var(--border);
@@ -453,13 +762,14 @@
       background: #141416;
       border-top: 1px solid var(--border-strong);
       border-radius: 26px 26px 0 0;
-      padding: 12px 16px calc(14px + var(--safe-bottom));
+      padding: 10px 16px calc(12px + var(--safe-bottom));
       transform: translateY(105%);
       transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
       z-index: 50;
-      max-height: 88vh;
+      max-height: 92vh;
       display: flex;
       flex-direction: column;
+      overflow-y: auto;
     }
 
     .bottom-sheet.open {
@@ -471,7 +781,7 @@
       height: 4px;
       border-radius: 2px;
       background: rgba(255, 255, 255, 0.22);
-      margin: 0 auto 12px;
+      margin: 0 auto 10px;
       flex-shrink: 0;
     }
 
@@ -479,8 +789,9 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
-      margin-bottom: 14px;
+      margin-bottom: 10px;
       flex-shrink: 0;
+      gap: 8px;
     }
 
     .sheet-title {
@@ -489,6 +800,17 @@
       display: flex;
       align-items: center;
       gap: 6px;
+      min-width: 0;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .sheet-header-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
     }
 
     .sheet-action-btn {
@@ -497,21 +819,28 @@
       color: var(--text-secondary);
       font-size: 12px;
       font-weight: 600;
-      padding: 6px 11px;
+      padding: 6px 10px;
       border-radius: 12px;
       cursor: pointer;
     }
 
-    .sheet-action-btn.active {
-      background: rgba(255, 69, 58, 0.2);
+    .sheet-action-btn.active,
+    .sheet-action-btn.danger {
+      background: rgba(255, 69, 58, 0.18);
       color: var(--danger);
     }
 
     /* Layer 1: Merchant Grid */
+    .layer1-hint {
+      font-size: 11px;
+      color: var(--text-secondary);
+      margin-bottom: 8px;
+    }
+
     .merchant-grid {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
-      gap: 9px;
+      gap: 8px;
       overflow-y: auto;
       padding-bottom: 8px;
     }
@@ -521,9 +850,9 @@
       background: var(--card-solid);
       border: 1px solid var(--border);
       border-radius: 15px;
-      padding: 14px 8px;
+      padding: 13px 8px;
       color: var(--text);
-      font-size: 14px;
+      font-size: 13.5px;
       font-weight: 600;
       text-align: center;
       cursor: pointer;
@@ -537,10 +866,25 @@
       transform: scale(0.96);
     }
 
+    .merchant-btn.frequent {
+      border-color: rgba(10, 132, 255, 0.3);
+    }
+
+    .merchant-freq {
+      display: block;
+      font-size: 10px;
+      font-weight: 500;
+      color: var(--text-secondary);
+      margin-top: 2px;
+    }
+
     .merchant-btn.add-btn {
       border: 1px dashed rgba(255, 255, 255, 0.25);
       background: transparent;
       color: var(--accent);
+      display: flex;
+      align-items: center;
+      justify-content: center;
     }
 
     .merchant-btn .del-badge {
@@ -558,11 +902,11 @@
       justify-content: center;
     }
 
-    /* Layer 2: Keypad & Payment */
+    /* Layer 2: Keypad & Smart Controls */
     .layer2 {
       display: none;
       flex-direction: column;
-      gap: 10px;
+      gap: 8px;
     }
 
     .layer2.active {
@@ -573,17 +917,90 @@
       display: none;
     }
 
+    .cat-switch-strip {
+      display: flex;
+      gap: 5px;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+
+    .cat-switch-strip::-webkit-scrollbar {
+      display: none;
+    }
+
+    .cat-switch-pill {
+      background: var(--card-solid);
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+      border-radius: 10px;
+      padding: 5px 9px;
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      flex: 1;
+      text-align: center;
+    }
+
+    .cat-switch-pill.active {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: #fff;
+    }
+
+    .quick-amounts-box {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      overflow-x: auto;
+      scrollbar-width: none;
+      padding: 2px 0;
+    }
+
+    .quick-amounts-box::-webkit-scrollbar {
+      display: none;
+    }
+
+    .quick-amounts-box.hidden {
+      display: none;
+    }
+
+    .quick-amt-label {
+      font-size: 11px;
+      color: var(--text-secondary);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .quick-amt-pill {
+      background: rgba(48, 209, 88, 0.14);
+      border: 1px solid rgba(48, 209, 88, 0.35);
+      color: var(--green);
+      border-radius: 999px;
+      padding: 5px 11px;
+      font-size: 12.5px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .quick-amt-pill:active {
+      transform: scale(0.95);
+    }
+
     .top-controls {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      gap: 8px;
+      gap: 6px;
     }
 
     .date-pills {
       display: flex;
-      gap: 6px;
+      gap: 5px;
       align-items: center;
+      flex-shrink: 0;
     }
 
     .date-pill {
@@ -592,7 +1009,7 @@
       color: var(--text-secondary);
       font-size: 12px;
       font-weight: 600;
-      padding: 6px 10px;
+      padding: 6px 9px;
       border-radius: 10px;
       cursor: pointer;
     }
@@ -616,15 +1033,78 @@
       background: var(--card-solid);
       border: 1px solid var(--border);
       border-radius: 10px;
-      padding: 6px 10px;
+      padding: 5px 10px;
       color: var(--text);
-      font-size: 13px;
+      font-size: 16px;
       outline: none;
       min-width: 0;
     }
 
     .note-input::placeholder {
       color: var(--text-tertiary);
+      font-size: 12.5px;
+    }
+
+    .quick-notes-strip {
+      display: flex;
+      gap: 5px;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+
+    .quick-notes-strip::-webkit-scrollbar {
+      display: none;
+    }
+
+    .note-tag-btn {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+      border-radius: 8px;
+      padding: 3px 8px;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .note-tag-btn.active {
+      background: var(--accent-soft);
+      border-color: rgba(10, 132, 255, 0.45);
+      color: var(--teal);
+    }
+
+    .flag-pills {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+
+    .flag-pill {
+      background: var(--card-solid);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 6px 8px;
+      color: var(--text-secondary);
+      font-size: 11px;
+      font-weight: 600;
+      text-align: center;
+      cursor: pointer;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .flag-pill.active-special {
+      background: var(--pink-soft);
+      border-color: rgba(255, 55, 95, 0.5);
+      color: #ff6482;
+    }
+
+    .flag-pill.active-transfer {
+      background: rgba(100, 210, 255, 0.16);
+      border-color: rgba(100, 210, 255, 0.5);
+      color: var(--teal);
     }
 
     .pay-pills {
@@ -637,7 +1117,7 @@
       background: var(--card-solid);
       border: 1px solid var(--border);
       border-radius: 11px;
-      padding: 8px 4px;
+      padding: 7px 4px;
       color: var(--text-secondary);
       font-size: 11px;
       font-weight: 600;
@@ -657,38 +1137,114 @@
     .amount-display {
       background: #0a0a0c;
       border: 1px solid var(--border-strong);
-      border-radius: 16px;
-      padding: 12px 16px;
+      border-radius: 15px;
+      padding: 10px 14px;
       display: flex;
       justify-content: space-between;
       align-items: center;
     }
 
     .amount-currency {
-      font-size: 16px;
+      font-size: 15px;
       font-weight: 600;
       color: var(--text-secondary);
     }
 
+    .amount-left {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .calc-chip {
+      background: rgba(255, 159, 10, 0.14);
+      border: 1px solid rgba(255, 159, 10, 0.34);
+      color: var(--orange);
+      border-radius: 8px;
+      padding: 3px 7px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .calc-chip:active {
+      transform: scale(0.95);
+    }
+
     .amount-value {
-      font-size: 32px;
+      font-size: 30px;
       font-weight: 700;
       font-variant-numeric: tabular-nums;
       letter-spacing: -0.5px;
     }
 
+    .insight-list {
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .insight-item {
+      font-size: 12px;
+      line-height: 1.45;
+      color: #d1d1d6;
+      background: rgba(255, 255, 255, 0.04);
+      border-radius: 10px;
+      padding: 7px 10px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .recurring-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      padding: 9px 11px;
+      border-radius: 13px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border);
+    }
+
+    .recurring-info {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .recurring-info .r-name {
+      font-size: 13.5px;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .recurring-info .r-meta {
+      font-size: 11px;
+      color: var(--text-secondary);
+      margin-top: 2px;
+    }
+
+    .recurring-actions {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+
     .keypad {
       display: grid;
       grid-template-columns: repeat(4, 1fr);
-      gap: 8px;
+      gap: 7px;
     }
 
     .key-btn {
       background: var(--card-solid);
       border: 1px solid var(--border);
       border-radius: 14px;
-      height: 50px;
-      font-size: 21px;
+      height: 46px;
+      font-size: 20px;
       font-weight: 600;
       color: var(--text);
       display: flex;
@@ -702,21 +1258,22 @@
     }
 
     .key-btn.func {
-      font-size: 16px;
+      font-size: 15px;
       color: var(--text-secondary);
       background: rgba(255, 255, 255, 0.05);
     }
 
     .key-btn.save {
       grid-row: span 2;
-      height: 108px;
+      height: 99px;
       background: var(--accent);
       border-color: var(--accent);
       color: #fff;
-      font-size: 16px;
+      font-size: 15px;
       font-weight: 700;
       flex-direction: column;
       gap: 2px;
+      line-height: 1.25;
     }
 
     .key-btn.save:active {
@@ -730,7 +1287,7 @@
       -webkit-overflow-scrolling: touch;
       display: flex;
       flex-direction: column;
-      gap: 12px;
+      gap: 11px;
       padding-bottom: 16px;
     }
 
@@ -742,7 +1299,8 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
-      padding: 10px 14px;
+      padding: 9px 14px;
+      margin-bottom: 8px;
       flex-shrink: 0;
     }
 
@@ -770,6 +1328,7 @@
       padding: 3px;
       border-radius: 12px;
       border: 1px solid var(--border);
+      margin-bottom: 10px;
       flex-shrink: 0;
     }
 
@@ -789,33 +1348,83 @@
       color: var(--text);
     }
 
+    .scope-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
     .stat-card {
-      padding: 16px;
+      padding: 15px 16px;
     }
 
     .stat-card-title {
       font-size: 14px;
       font-weight: 700;
-      margin-bottom: 12px;
+      margin-bottom: 11px;
       color: var(--text);
       display: flex;
       justify-content: space-between;
       align-items: center;
+      gap: 8px;
+    }
+
+    .stat-card-sub {
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--text-secondary);
+    }
+
+    .budget-overview-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      text-align: center;
+    }
+
+    .budget-metric-box {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border);
+      border-radius: 13px;
+      padding: 9px 6px;
+    }
+
+    .budget-metric-box .m-label {
+      font-size: 11px;
+      color: var(--text-secondary);
+    }
+
+    .budget-metric-box .m-val {
+      font-size: 15px;
+      font-weight: 700;
+      margin-top: 3px;
+      font-variant-numeric: tabular-nums;
     }
 
     .bar-row {
       margin-bottom: 11px;
+      cursor: pointer;
+      padding: 4px 0;
+      border-radius: 8px;
     }
 
     .bar-row:last-child {
       margin-bottom: 0;
     }
 
+    .bar-row:active {
+      opacity: 0.78;
+    }
+
     .bar-top {
       display: flex;
       justify-content: space-between;
+      align-items: baseline;
       font-size: 13px;
       margin-bottom: 5px;
+      gap: 8px;
     }
 
     .bar-track {
@@ -831,6 +1440,123 @@
       background: var(--accent);
     }
 
+    /* PTFSS Card */
+    .ptfss-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .ptfss-note {
+      font-size: 11.5px;
+      color: var(--text-secondary);
+      margin-top: 8px;
+      line-height: 1.4;
+    }
+
+    /* 6-Month Trend Chart */
+    .trend-chart-wrap {
+      position: relative;
+      padding-top: 10px;
+    }
+
+    .trend-cap-line {
+      position: absolute;
+      left: 0;
+      right: 0;
+      border-top: 1px dashed rgba(48, 209, 88, 0.48);
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    .trend-cap-tag {
+      position: absolute;
+      right: 0;
+      top: -15px;
+      font-size: 10px;
+      color: var(--green);
+      background: rgba(0, 0, 0, 0.55);
+      padding: 0 4px;
+      border-radius: 4px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .trend-cols {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 8px;
+      align-items: end;
+      height: 126px;
+    }
+
+    .trend-col {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-end;
+      height: 100%;
+      cursor: pointer;
+      background: none;
+      border: none;
+      padding: 0;
+      color: var(--text);
+    }
+
+    .trend-val {
+      font-size: 10px;
+      color: var(--text-secondary);
+      font-variant-numeric: tabular-nums;
+      margin-bottom: 4px;
+      white-space: nowrap;
+    }
+
+    .trend-col.current .trend-val {
+      color: var(--teal);
+      font-weight: 700;
+    }
+
+    .trend-bar-stack {
+      width: 100%;
+      max-width: 28px;
+      border-radius: 7px 7px 4px 4px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      background: rgba(255, 255, 255, 0.05);
+    }
+
+    .trend-seg-special {
+      background: var(--pink);
+      width: 100%;
+    }
+
+    .trend-seg-regular {
+      background: rgba(10, 132, 255, 0.55);
+      width: 100%;
+    }
+
+    .trend-col.current .trend-seg-regular {
+      background: var(--accent);
+    }
+
+    .trend-col.over .trend-seg-regular {
+      background: var(--orange);
+    }
+
+    .trend-month {
+      font-size: 11px;
+      color: var(--text-secondary);
+      margin-top: 6px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .trend-col.current .trend-month {
+      color: var(--text);
+      font-weight: 700;
+    }
+
     .rank-row {
       display: flex;
       justify-content: space-between;
@@ -838,6 +1564,8 @@
       padding: 9px 0;
       border-bottom: 1px solid var(--border);
       font-size: 13px;
+      cursor: pointer;
+      gap: 8px;
     }
 
     .rank-row:last-child {
@@ -845,10 +1573,15 @@
       padding-bottom: 0;
     }
 
+    .rank-row:active {
+      opacity: 0.75;
+    }
+
     .rank-left {
       display: flex;
       align-items: center;
       gap: 8px;
+      min-width: 0;
     }
 
     .rank-num {
@@ -862,6 +1595,7 @@
       align-items: center;
       justify-content: center;
       color: var(--text-secondary);
+      flex-shrink: 0;
     }
 
     .rank-num.top {
@@ -871,14 +1605,19 @@
 
     /* Detailed Daily Stats */
     .daily-card {
-      padding: 14px 16px;
-      cursor: pointer;
+      padding: 13px 15px;
     }
 
-    .daily-header {
+    .daily-summary {
+      list-style: none;
       display: flex;
       justify-content: space-between;
       align-items: center;
+      cursor: pointer;
+    }
+
+    .daily-summary::-webkit-details-marker {
+      display: none;
     }
 
     .daily-date {
@@ -901,39 +1640,56 @@
     }
 
     .daily-items {
-      display: none;
       margin-top: 10px;
       padding-top: 10px;
       border-top: 1px solid var(--border);
-      flex-direction: column;
-      gap: 8px;
-    }
-
-    .daily-card.expanded .daily-items {
       display: flex;
+      flex-direction: column;
+      gap: 7px;
     }
 
     .daily-sub-row {
       display: flex;
       justify-content: space-between;
+      align-items: center;
       font-size: 13px;
       color: #d1d1d6;
+      padding: 5px 6px;
+      border-radius: 9px;
+      background: rgba(255, 255, 255, 0.03);
+      cursor: pointer;
+      gap: 8px;
+    }
+
+    .daily-sub-row:active {
+      background: rgba(255, 255, 255, 0.09);
     }
 
     .action-buttons {
       display: flex;
       flex-direction: column;
-      gap: 10px;
+      gap: 9px;
       margin-top: 4px;
     }
 
-    .btn-export {
+    .btn-primary-soft {
       background: var(--accent-soft);
       border: 1px solid rgba(10, 132, 255, 0.35);
       color: var(--accent);
-      padding: 14px;
+      padding: 13px;
       border-radius: 16px;
-      font-size: 14px;
+      font-size: 13.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .btn-purple-soft {
+      background: rgba(191, 90, 242, 0.15);
+      border: 1px solid rgba(191, 90, 242, 0.36);
+      color: #d98ff8;
+      padding: 13px;
+      border-radius: 16px;
+      font-size: 13.5px;
       font-weight: 700;
       cursor: pointer;
     }
@@ -963,62 +1719,99 @@
     .empty-state {
       text-align: center;
       color: var(--text-secondary);
-      padding: 36px 16px;
+      padding: 32px 16px;
       font-size: 14px;
     }
 
-    /* Custom Modal for Adding Merchant */
-    .dialog-backdrop {
-      position: fixed;
-      inset: 0;
-      background: rgba(0, 0, 0, 0.72);
-      display: none;
-      align-items: center;
-      justify-content: center;
-      z-index: 80;
-      padding: 20px;
-    }
-
-    .dialog-backdrop.open {
-      display: flex;
-    }
-
-    .dialog-box {
-      width: 100%;
-      max-width: 310px;
+    /* Native <dialog> Modals */
+    dialog.app-dialog {
+      width: calc(100% - 28px);
+      max-width: 400px;
+      max-height: 85vh;
       background: #1c1c1e;
+      color: var(--text);
       border: 1px solid var(--border-strong);
-      border-radius: 20px;
+      border-radius: 22px;
       padding: 18px;
+      margin: auto;
+      overflow-y: auto;
+    }
+
+    dialog.app-dialog::backdrop {
+      background: rgba(0, 0, 0, 0.72);
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+    }
+
+    .dialog-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+      gap: 8px;
     }
 
     .dialog-title {
       font-size: 16px;
       font-weight: 700;
-      margin-bottom: 12px;
-      text-align: center;
+      margin: 0;
     }
 
-    .dialog-input {
+    .dialog-close-btn {
+      background: rgba(255, 255, 255, 0.1);
+      border: none;
+      color: var(--text-secondary);
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      font-size: 14px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .form-field {
+      margin-bottom: 11px;
+    }
+
+    .form-field label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      color: var(--text-secondary);
+      margin-bottom: 4px;
+    }
+
+    .dialog-input,
+    .dialog-textarea,
+    .dialog-select {
       width: 100%;
-      background: #000;
+      background: #0b0b0d;
       border: 1px solid var(--border-strong);
       border-radius: 12px;
-      padding: 10px 12px;
+      padding: 9px 12px;
       color: #fff;
-      font-size: 15px;
-      margin-bottom: 14px;
+      font-size: 16px;
       outline: none;
+    }
+
+    .dialog-textarea {
+      min-height: 110px;
+      resize: vertical;
+      line-height: 1.4;
     }
 
     .dialog-actions {
       display: grid;
       grid-template-columns: 1fr 1fr;
       gap: 8px;
+      margin-top: 14px;
     }
 
     .dialog-btn {
-      padding: 10px;
+      padding: 11px;
       border-radius: 12px;
       border: none;
       font-size: 14px;
@@ -1035,78 +1828,189 @@
       background: var(--accent);
       color: #fff;
     }
+
+    .budget-preview-box {
+      background: rgba(48, 209, 88, 0.1);
+      border: 1px solid rgba(48, 209, 88, 0.28);
+      border-radius: 13px;
+      padding: 10px 12px;
+      font-size: 12px;
+      line-height: 1.5;
+      color: #e5e5ea;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .drilldown-list {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      max-height: 56vh;
+      overflow-y: auto;
+    }
+
+    .import-tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 4px;
+      background: #0b0b0d;
+      padding: 3px;
+      border-radius: 11px;
+      margin-bottom: 12px;
+    }
+
+    .import-tab-btn {
+      background: none;
+      border: none;
+      color: var(--text-secondary);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 7px 4px;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+
+    .import-tab-btn.active {
+      background: #2c2c2e;
+      color: #fff;
+    }
+
+    .import-panel {
+      display: none;
+    }
+
+    .import-panel.active {
+      display: block;
+    }
+
+    .preview-summary {
+      margin-top: 10px;
+      padding: 9px 11px;
+      border-radius: 11px;
+      background: rgba(255, 255, 255, 0.05);
+      font-size: 12px;
+      color: #d1d1d6;
+      max-height: 150px;
+      overflow-y: auto;
+      line-height: 1.45;
+    }
+
+    .code-url-box {
+      background: #0b0b0d;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 9px 10px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11.5px;
+      color: var(--teal);
+      word-break: break-all;
+      margin: 8px 0;
+      user-select: all;
+      -webkit-user-select: all;
+    }
   </style>
 </head>
 <body>
 
+<h1 class="sr-only">極速記賬</h1>
 <div id="toast-banner" class="toast-banner" role="status" aria-live="polite"></div>
 
-<div class="app-shell">
+<main class="app-shell" id="app-shell">
   <!-- PAGE 1: HOME -->
-  <div id="page-home" class="page active">
+  <section id="page-home" class="page active" aria-label="記賬首頁">
     <div id="auth-fallback-banner" class="auth-fallback-banner" role="alert">
       <span>彈出視窗受阻，請於獨立瀏覽器完成登入：</span>
-      <a id="open-browser-signin-link" href="#" target="_blank" rel="noopener noreferrer">Open in Browser to Sign In</a>
+      <a id="open-browser-signin-link" href="#" target="_blank" rel="noopener noreferrer">於瀏覽器開啟登入</a>
+    </div>
+
+    <div id="ptfss-claim-banner" class="ptfss-banner" role="status">
+      <span id="ptfss-claim-text">🚇 上月八達通交通補貼現已可領取</span>
+      <button type="button" class="ptfss-dismiss-btn" id="ptfss-dismiss-btn">已領 ✕</button>
     </div>
 
     <div class="glass-card summary-card">
-      <div class="summary-main">
-        <div class="label" id="home-month-label">本月總支出</div>
-        <div class="amount" id="month-total">$0</div>
-      </div>
-      <div class="summary-sub">
-        <button type="button" class="sync-pill" id="sync-pill-btn" title="Google 雲端即時同步">
-          <span class="sync-dot"></span>
-          <span id="sync-pill-text">雲端同步</span>
-        </button>
-        <div>
-          <div class="label">今日支出</div>
-          <div class="amount" id="today-total">$0</div>
+      <div class="summary-top">
+        <div class="summary-main">
+          <div class="label" id="home-month-label">本月日常支出</div>
+          <div class="amount" id="month-total">$0</div>
+          <div class="summary-extra-badges" id="month-extra-badges"></div>
         </div>
+        <div class="summary-sub">
+          <div class="pill-actions">
+            <button type="button" class="action-pill" id="open-budget-btn">⚙️ 預算</button>
+            <button type="button" class="sync-pill" id="sync-pill-btn">
+              <span class="sync-dot" aria-hidden="true"></span>
+              <span id="sync-pill-text">雲端同步</span>
+            </button>
+          </div>
+          <div class="today-metrics">
+            <div class="today-line">今日 <span class="today-val" id="today-total">$0</span></div>
+            <div class="safe-line" id="today-safe-label">安全額 $137 / 日</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="budget-bar-wrap">
+        <div class="budget-bar-meta">
+          <span class="budget-remain" id="budget-remain-text">日常餘額 $4,100</span>
+          <span class="budget-cap-info" id="budget-cap-text">上限 $4,100 · 儲 $1,500</span>
+        </div>
+        <progress id="budget-progress" class="custom-progress" value="0" max="4100" aria-label="本月日常預算進度"></progress>
       </div>
     </div>
 
-    <div class="section-header">
-      <span class="section-title">最近消費紀錄</span>
-      <span class="section-title" id="tx-count-label">0 筆</span>
-    </div>
+    <search class="home-toolbar" aria-label="搜尋與篩選消費紀錄">
+      <div class="search-row">
+        <div class="search-input-wrap">
+          <input type="search" id="tx-search-input" class="search-input" placeholder="搜尋商戶、備註、金額（點擊紀錄可編輯）…" aria-label="搜尋消費紀錄" />
+        </div>
+      </div>
+      <div class="filter-chips-row">
+        <div class="filter-chips" id="home-filter-chips">
+          <button type="button" class="chip-btn active" data-filter="all">全部</button>
+          <button type="button" class="chip-btn" data-filter="month">本月</button>
+          <button type="button" class="chip-btn" data-filter="other_unnoted">待補註</button>
+          <button type="button" class="chip-btn" data-filter="special">大額專款</button>
+        </div>
+        <span class="tx-count-readout" id="tx-count-label">0 筆</span>
+      </div>
+    </search>
 
     <div class="tx-list" id="tx-list"></div>
 
     <div class="thumb-zone">
       <div class="cat-grid" id="cat-grid"></div>
     </div>
-  </div>
+  </section>
 
   <!-- PAGE 2: STATS -->
-  <div id="page-stats" class="page">
-    <div class="glass-card month-switcher" style="margin-bottom: 10px;">
-      <button class="month-btn" id="prev-month">‹</button>
+  <section id="page-stats" class="page" aria-label="統計分析">
+    <div class="glass-card month-switcher">
+      <button type="button" class="month-btn" id="prev-month" aria-label="上一個月">‹</button>
       <div class="month-label" id="stats-month-label">2026年12月</div>
-      <button class="month-btn" id="next-month">›</button>
+      <button type="button" class="month-btn" id="next-month" aria-label="下一個月">›</button>
     </div>
 
-    <div class="segmented" style="margin-bottom: 12px;">
-      <button class="seg-btn active" id="tab-general">一般統計</button>
-      <button class="seg-btn" id="tab-detailed">詳細統計</button>
+    <div class="segmented">
+      <button type="button" class="seg-btn active" id="tab-general">一般統計</button>
+      <button type="button" class="seg-btn" id="tab-detailed">詳細統計</button>
     </div>
 
     <div class="stats-scroll" id="stats-content"></div>
-  </div>
-</div>
+  </section>
+</main>
 
 <!-- BOTTOM NAV -->
-<nav class="bottom-nav">
-  <button class="nav-btn active" id="nav-home">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+<nav class="bottom-nav" aria-label="主導覽">
+  <button type="button" class="nav-btn active" id="nav-home">
+    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
       <rect x="3" y="3" width="18" height="18" rx="4"></rect>
       <line x1="12" y1="8" x2="12" y2="16"></line>
       <line x1="8" y1="12" x2="16" y2="12"></line>
     </svg>
     <span>記賬</span>
   </button>
-  <button class="nav-btn" id="nav-stats">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+  <button type="button" class="nav-btn" id="nav-stats">
+    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
       <line x1="18" y1="20" x2="18" y2="10"></line>
       <line x1="12" y1="20" x2="12" y2="4"></line>
       <line x1="6" y1="20" x2="6" y2="14"></line>
@@ -1115,73 +2019,247 @@
   </button>
 </nav>
 
-<!-- TWO-LAYER RECORDING SHEET -->
+<!-- TWO-LAYER RECORDING / EDITING SHEET -->
 <div class="sheet-backdrop" id="sheet-backdrop"></div>
-<div class="bottom-sheet" id="record-sheet">
-  <div class="sheet-handle"></div>
+<div class="bottom-sheet" id="record-sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
+  <div class="sheet-handle" aria-hidden="true"></div>
   <div class="sheet-header">
     <div class="sheet-title" id="sheet-title">🍜 飲食</div>
-    <button class="sheet-action-btn" id="sheet-right-btn">管理商戶</button>
+    <div class="sheet-header-actions">
+      <button type="button" class="sheet-action-btn danger" id="sheet-delete-btn" hidden>刪除</button>
+      <button type="button" class="sheet-action-btn" id="sheet-right-btn">管理商戶</button>
+    </div>
   </div>
 
   <!-- LAYER 1: MERCHANTS -->
   <div class="layer1" id="layer1">
+    <div class="layer1-hint" id="layer1-hint">已按近 30 日使用次數自動排序常用商戶</div>
     <div class="merchant-grid" id="merchant-grid"></div>
   </div>
 
   <!-- LAYER 2: AMOUNT & KEYPAD -->
   <div class="layer2" id="layer2">
+    <div class="cat-switch-strip" id="cat-switch-strip"></div>
+
+    <div class="quick-amounts-box" id="quick-amounts-box"></div>
+
     <div class="top-controls">
       <div class="date-pills">
-        <button class="date-pill active" data-date-mode="today">今天</button>
-        <button class="date-pill" data-date-mode="yesterday">昨天</button>
-        <button class="date-pill" id="custom-date-btn">補記</button>
-        <input type="date" id="custom-date-input" class="date-input-hidden" />
+        <button type="button" class="date-pill active" data-date-mode="today">今天</button>
+        <button type="button" class="date-pill" data-date-mode="yesterday">昨天</button>
+        <button type="button" class="date-pill" id="custom-date-btn">補記</button>
+        <input type="date" id="custom-date-input" class="date-input-hidden" aria-label="選擇日期" />
       </div>
-      <input type="text" id="note-input" class="note-input" placeholder="備註（選填）" maxlength="30" />
+      <input type="text" id="note-input" class="note-input" placeholder="備註（選填）" maxlength="80" aria-label="消費備註" />
+    </div>
+
+    <div class="quick-notes-strip" id="quick-notes-strip"></div>
+
+    <div class="flag-pills">
+      <button type="button" class="flag-pill" id="flag-special-btn">🎯 大額專款（不計日常）</button>
+      <button type="button" class="flag-pill" id="flag-transfer-btn">🔄 增值／轉帳（不計支出）</button>
     </div>
 
     <div class="pay-pills" id="pay-pills"></div>
 
     <div class="amount-display">
-      <span class="amount-currency">HK$</span>
+      <div class="amount-left">
+        <span class="amount-currency">HK$</span>
+        <button type="button" class="calc-chip" data-calc="plus10">+10% 加一</button>
+        <button type="button" class="calc-chip" data-calc="half">÷2 AA</button>
+      </div>
       <span class="amount-value" id="amount-display">0</span>
     </div>
 
     <div class="keypad">
-      <button class="key-btn" data-key="7">7</button>
-      <button class="key-btn" data-key="8">8</button>
-      <button class="key-btn" data-key="9">9</button>
-      <button class="key-btn func" data-key="BACK">⌫</button>
+      <button type="button" class="key-btn" data-key="7">7</button>
+      <button type="button" class="key-btn" data-key="8">8</button>
+      <button type="button" class="key-btn" data-key="9">9</button>
+      <button type="button" class="key-btn func" data-key="BACK" aria-label="退格">⌫</button>
 
-      <button class="key-btn" data-key="4">4</button>
-      <button class="key-btn" data-key="5">5</button>
-      <button class="key-btn" data-key="6">6</button>
-      <button class="key-btn func" data-key="CLEAR">C</button>
+      <button type="button" class="key-btn" data-key="4">4</button>
+      <button type="button" class="key-btn" data-key="5">5</button>
+      <button type="button" class="key-btn" data-key="6">6</button>
+      <button type="button" class="key-btn func" data-key="CLEAR" aria-label="清除金額">C</button>
 
-      <button class="key-btn" data-key="1">1</button>
-      <button class="key-btn" data-key="2">2</button>
-      <button class="key-btn" data-key="3">3</button>
-      <button class="key-btn save" id="save-tx-btn">確認<br>儲存</button>
+      <button type="button" class="key-btn" data-key="1">1</button>
+      <button type="button" class="key-btn" data-key="2">2</button>
+      <button type="button" class="key-btn" data-key="3">3</button>
+      <button type="button" class="key-btn save" id="save-tx-btn">確認<br>儲存</button>
 
-      <button class="key-btn" data-key="00">00</button>
-      <button class="key-btn" data-key="0">0</button>
-      <button class="key-btn" data-key=".">.</button>
+      <button type="button" class="key-btn" data-key="00">00</button>
+      <button type="button" class="key-btn" data-key="0">0</button>
+      <button type="button" class="key-btn" data-key=".">.</button>
     </div>
   </div>
 </div>
 
-<!-- ADD MERCHANT DIALOG -->
-<div class="dialog-backdrop" id="add-dialog">
-  <div class="dialog-box">
-    <div class="dialog-title">新增商戶／公司</div>
-    <input type="text" id="new-merchant-input" class="dialog-input" placeholder="輸入商戶名稱" maxlength="16" />
+<!-- DIALOG 1: ADD MERCHANT -->
+<dialog class="app-dialog" id="add-dialog" closedby="any">
+  <div class="dialog-header">
+    <h2 class="dialog-title">新增商戶／公司</h2>
+    <button type="button" class="dialog-close-btn" data-close-dialog="add-dialog" aria-label="關閉">✕</button>
+  </div>
+  <input type="text" id="new-merchant-input" class="dialog-input" placeholder="輸入商戶名稱（最多 24 字）" maxlength="24" />
+  <div class="dialog-actions">
+    <button type="button" class="dialog-btn cancel" data-close-dialog="add-dialog">取消</button>
+    <button type="button" class="dialog-btn confirm" id="confirm-add-btn">新增</button>
+  </div>
+</dialog>
+
+<!-- DIALOG 2: BUDGET & SAVINGS CONFIG -->
+<dialog class="app-dialog" id="budget-dialog" closedby="any">
+  <div class="dialog-header">
+    <h2 class="dialog-title">⚙️ 每月零用與儲蓄規劃</h2>
+    <button type="button" class="dialog-close-btn" data-close-dialog="budget-dialog" aria-label="關閉">✕</button>
+  </div>
+
+  <div class="form-field">
+    <label for="cfg-income"><span>每月零用／總預算 (HK$)</span><span>預設 $6,000</span></label>
+    <input type="number" id="cfg-income" class="dialog-input" min="0" max="10000000" step="50" inputmode="decimal" />
+  </div>
+  <div class="form-field">
+    <label for="cfg-savings"><span>強制儲蓄目標 (HK$)</span><span>收到即先存起</span></label>
+    <input type="number" id="cfg-savings" class="dialog-input" min="0" max="10000000" step="50" inputmode="decimal" />
+  </div>
+  <div class="form-field">
+    <label for="cfg-reserve"><span>大額消費專款預留 (HK$)</span><span>應付偶發購物／旅行</span></label>
+    <input type="number" id="cfg-reserve" class="dialog-input" min="0" max="10000000" step="50" inputmode="decimal" />
+  </div>
+  <div class="form-field">
+    <label for="cfg-food"><span>飲食月度參考上限 (HK$)</span><span>建議 $2,100 ($70/日)</span></label>
+    <input type="number" id="cfg-food" class="dialog-input" min="0" max="10000000" step="50" inputmode="decimal" />
+  </div>
+  <div class="form-field">
+    <label for="cfg-transport"><span>交通月度參考上限 (HK$)</span><span>建議 $1,050</span></label>
+    <input type="number" id="cfg-transport" class="dialog-input" min="0" max="10000000" step="50" inputmode="decimal" />
+  </div>
+
+  <div class="budget-preview-box" id="budget-live-preview"></div>
+
+  <div class="dialog-actions">
+    <button type="button" class="dialog-btn cancel" data-close-dialog="budget-dialog">取消</button>
+    <button type="button" class="dialog-btn confirm" id="save-budget-btn">儲存設定</button>
+  </div>
+</dialog>
+
+<!-- DIALOG 3: STATS DRILLDOWN -->
+<dialog class="app-dialog" id="drilldown-dialog" closedby="any">
+  <div class="dialog-header">
+    <h2 class="dialog-title" id="drilldown-title">消費明細</h2>
+    <button type="button" class="dialog-close-btn" data-close-dialog="drilldown-dialog" aria-label="關閉">✕</button>
+  </div>
+  <div id="drilldown-subtitle" style="font-size:12px;color:var(--text-secondary);margin-bottom:10px;"></div>
+  <div class="drilldown-list" id="drilldown-list"></div>
+</dialog>
+
+<!-- DIALOG 4: BATCH IMPORT & IOS SHORTCUTS -->
+<dialog class="app-dialog" id="import-dialog" closedby="any">
+  <div class="dialog-header">
+    <h2 class="dialog-title">📥 批次匯入 & 自動化入數</h2>
+    <button type="button" class="dialog-close-btn" data-close-dialog="import-dialog" aria-label="關閉">✕</button>
+  </div>
+
+  <div class="import-tabs" id="import-tabs">
+    <button type="button" class="import-tab-btn active" data-itab="paste">貼上文字</button>
+    <button type="button" class="import-tab-btn" data-itab="csv">CSV 還原</button>
+    <button type="button" class="import-tab-btn" data-itab="shortcut">iOS 捷徑</button>
+  </div>
+
+  <!-- Panel 1: Paste Octopus / multi-line text -->
+  <div class="import-panel active" id="ipanel-paste">
+    <div class="form-field">
+      <label for="paste-default-date"><span>預設日期（若文字未含日期）</span></label>
+      <input type="date" id="paste-default-date" class="dialog-input" />
+    </div>
+    <div class="form-field">
+      <label for="paste-tx-textarea"><span>貼上八達通明細或每行一筆（例：港鐵 3.2）</span></label>
+      <textarea id="paste-tx-textarea" class="dialog-textarea" placeholder="範例：&#10;2026-12-29 港鐵 MTR 3.2&#10;2026-12-29 九巴 9.3&#10;12-29 茶餐廳 52 午餐&#10;7-Eleven $16.5"></textarea>
+    </div>
+    <div class="preview-summary" id="paste-preview-box">輸入文字後會即時預覽解析結果與重複檢查</div>
     <div class="dialog-actions">
-      <button class="dialog-btn cancel" id="cancel-add-btn">取消</button>
-      <button class="dialog-btn confirm" id="confirm-add-btn">新增</button>
+      <button type="button" class="dialog-btn cancel" data-close-dialog="import-dialog">關閉</button>
+      <button type="button" class="dialog-btn confirm" id="confirm-paste-import-btn">匯入新紀錄</button>
     </div>
   </div>
-</div>
+
+  <!-- Panel 2: CSV Backup Import -->
+  <div class="import-panel" id="ipanel-csv">
+    <div class="form-field">
+      <label for="csv-file-input"><span>選擇本 App 匯出的 CSV 備份檔</span></label>
+      <input type="file" id="csv-file-input" class="dialog-input" accept=".csv,text/csv" />
+    </div>
+    <div class="preview-summary" id="csv-preview-box">支援舊版 6 欄及新版 9 欄 CSV，會自動略過重複紀錄。</div>
+    <div class="dialog-actions">
+      <button type="button" class="dialog-btn cancel" data-close-dialog="import-dialog">關閉</button>
+      <button type="button" class="dialog-btn confirm" id="confirm-csv-import-btn">確認還原</button>
+    </div>
+  </div>
+
+  <!-- Panel 3: iOS Shortcuts URL Generator -->
+  <div class="import-panel" id="ipanel-shortcut">
+    <div class="form-field">
+      <label for="sc-cat"><span>預設分類</span></label>
+      <select id="sc-cat" class="dialog-select">
+        <option value="transport">🚇 交通</option>
+        <option value="food">🍜 飲食</option>
+        <option value="shopping">🛍️ 購物</option>
+        <option value="entertainment">🎮 娛樂</option>
+        <option value="other">📦 其他</option>
+      </select>
+    </div>
+    <div class="form-field">
+      <label for="sc-merchant"><span>商戶名稱</span></label>
+      <input type="text" id="sc-merchant" class="dialog-input" value="港鐵 MTR" maxlength="30" />
+    </div>
+    <div class="form-field">
+      <label for="sc-amount"><span>預設金額（留空則打開鍵盤手填）</span></label>
+      <input type="number" id="sc-amount" class="dialog-input" placeholder="例如 3.2" step="0.1" inputmode="decimal" />
+    </div>
+    <div style="font-size:11.5px;color:var(--text-secondary);">iOS「捷徑」自動化開啟以下網址即可一鍵／自動入數：</div>
+    <div class="code-url-box" id="sc-url-preview"></div>
+    <div class="dialog-actions">
+      <button type="button" class="dialog-btn cancel" data-close-dialog="import-dialog">關閉</button>
+      <button type="button" class="dialog-btn confirm" id="copy-sc-url-btn">複製捷徑網址</button>
+    </div>
+  </div>
+</dialog>
+
+<!-- DIALOG 5: RECURRING FIXED MONTHLY EXPENSES -->
+<dialog class="app-dialog" id="recurring-dialog" closedby="any">
+  <div class="dialog-header">
+    <h2 class="dialog-title">🔁 每月固定開支範本</h2>
+    <button type="button" class="dialog-close-btn" data-close-dialog="recurring-dialog" aria-label="關閉">✕</button>
+  </div>
+  <div id="recurring-list" class="drilldown-list" style="max-height:34vh;margin-bottom:12px;"></div>
+  <div style="border-top:1px solid var(--border);padding-top:11px;">
+    <div style="font-size:12px;font-weight:700;color:var(--text-secondary);margin-bottom:8px;">新增固定月費項目</div>
+    <div class="form-field" style="display:grid;grid-template-columns:1.3fr 1fr;gap:6px;margin-bottom:7px;">
+      <input type="text" id="rec-merchant" class="dialog-input" placeholder="項目（如電話費/Spotify）" maxlength="30" />
+      <input type="number" id="rec-amount" class="dialog-input" placeholder="金額 HK$" step="0.1" inputmode="decimal" />
+    </div>
+    <div class="form-field" style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px;">
+      <select id="rec-cat" class="dialog-select">
+        <option value="other">📦 其他</option>
+        <option value="entertainment">🎮 娛樂</option>
+        <option value="transport">🚇 交通</option>
+        <option value="food">🍜 飲食</option>
+        <option value="shopping">🛍️ 購物</option>
+      </select>
+      <select id="rec-pay" class="dialog-select">
+        <option value="銀行卡 / Apple Pay">銀行卡</option>
+        <option value="八達通">八達通</option>
+        <option value="AlipayHK / WeChat Pay">電子支付</option>
+        <option value="現金">現金</option>
+      </select>
+    </div>
+    <button type="button" class="btn-primary-soft" id="add-rec-btn" style="width:100%;padding:10px;">+ 加入固定開支清單</button>
+  </div>
+  <div class="dialog-actions">
+    <button type="button" class="dialog-btn cancel" data-close-dialog="recurring-dialog">關閉</button>
+    <button type="button" class="dialog-btn confirm" id="log-all-rec-btn">一鍵入帳未記項目</button>
+  </div>
+</dialog>
 
 <script>
   // Normalize 127.0.0.1 to localhost for Firebase Auth domain pre-authorization
@@ -1193,22 +2271,13 @@
     }
   })();
 
-  // Setup PWA Icon & Manifest dynamically
+  // Register Service Worker for offline MTR tunnel support
   (function setupPWA() {
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="112" fill="#000000"/><circle cx="256" cy="256" r="170" fill="#0a84ff" fill-opacity="0.2"/><text x="256" y="315" font-size="210" text-anchor="middle" fill="#ffffff" font-family="-apple-system, sans-serif" font-weight="bold">$</text></svg>`;
-    const iconUrl = 'data:image/svg+xml;base64,' + btoa(svg);
-    document.getElementById('apple-touch-icon').href = iconUrl;
-    const manifest = {
-      name: '極速記賬',
-      short_name: '極速記賬',
-      start_url: '.',
-      display: 'standalone',
-      background_color: '#000000',
-      theme_color: '#000000',
-      icons: [{ src: iconUrl, sizes: '512x512', type: 'image/svg+xml' }]
-    };
-    const blob = new Blob([JSON.stringify(manifest)], { type: 'application/json' });
-    document.getElementById('pwa-manifest').href = URL.createObjectURL(blob);
+    if ('serviceWorker' in navigator && (window.location.protocol === 'https:' || window.location.hostname === 'localhost')) {
+      navigator.serviceWorker.register('./sw.js').catch((err) => {
+        console.warn('SW registration skipped:', err);
+      });
+    }
   })();
 
   const FIREBASE_CONFIG = {
@@ -1230,41 +2299,54 @@
     { id: 'other', name: '其他', emoji: '📦', color: '#30d158' }
   ];
   const VALID_CATEGORY_IDS = new Set(CATEGORIES.map(c => c.id));
+  const CATEGORY_NAME_TO_ID = Object.fromEntries(CATEGORIES.map(c => [c.name, c.id]));
 
   const DEFAULT_MERCHANTS = {
-    food: ['吉野家', '麥當勞', 'Starbucks', 'Circle K', '7-Eleven', '譚仔／三哥', '茶餐廳', '薩莉亞'],
-    transport: ['八達通增值', '港鐵 MTR', '九巴／城巴', '小巴', '的士／Uber'],
-    shopping: ['便利店', 'DONKI', 'UNIQLO', '網購／淘寶', '文具／電子配件'],
-    entertainment: ['遊戲課金', '戲院', 'Steam／主機', '夾公仔／扭蛋'],
-    other: ['剪頭髮', '日用品', '醫療／藥房', '雜項']
+    food: ['7-Eleven', '壽司郎', '麥當勞', '茶餐廳', '吉野家', '譚仔／三哥', 'Starbucks', 'Circle K', '薩莉亞', 'Other'],
+    transport: ['九巴／城巴', '港鐵 MTR', '小巴', '八達通增值', '的士／Uber'],
+    shopping: ['便利店', 'DONKI', 'UNIQLO', 'Muji', 'Apple', '網購／淘寶', '文具／電子配件'],
+    entertainment: ['戲院', '遊戲課金', 'Steam／主機', '夾公仔／扭蛋'],
+    other: ['雜項', '剪頭髮', '日用品', '醫療／藥房']
+  };
+
+  const QUICK_AMOUNT_FALLBACKS = {
+    '港鐵 MTR': [2.2, 3.2, 4.9, 6.2],
+    '九巴／城巴': [9.3, 10.4, 6.4],
+    '小巴': [5.1, 5.7, 6.8],
+    '7-Eleven': [10, 16.5, 20],
+    '麥當勞': [39, 45, 50],
+    '八達通增值': [100, 200, 500]
+  };
+
+  const QUICK_NOTE_TAGS = {
+    food: ['Canteen', '茶餐廳', '外賣', '聚餐', '飲品／零食', '早餐', '午餐', '晚餐'],
+    transport: ['返學', '放學', '跨區', '轉乘', '出街'],
+    shopping: ['日用品', '電子產品', '網購', '服飾', '文具／書'],
+    entertainment: ['學生票', '同朋友', '訂閱月費', '課金'],
+    other: ['Canteen', '外賣', '日用品', '學業', '雜費']
   };
 
   const PAYMENT_METHODS = ['八達通', 'AlipayHK / WeChat Pay', '現金', '銀行卡 / Apple Pay'];
+
+  const DEFAULT_BUDGET = {
+    monthlyIncome: 6000,
+    savingsTarget: 1500,
+    specialReserve: 400,
+    foodCap: 2100,
+    transportCap: 1050
+  };
 
   const STORAGE_KEYS = {
     TX: 'hk_quick_expense_tx_v1',
     MERCHANTS: 'hk_quick_expense_merchants_v1',
     LAST_PAY: 'hk_quick_expense_last_pay_v1',
-    SEEDED: 'hk_quick_expense_seeded_v1',
-    IMPORT_20261228: 'hk_quick_expense_import_20261228_v1',
-    PENDING_OPS: 'hk_quick_expense_pending_ops_v1'
+    PENDING_OPS: 'hk_quick_expense_pending_ops_v1',
+    BUDGET: 'hk_quick_expense_budget_v1',
+    BUDGET_DIRTY: 'hk_quick_expense_budget_dirty_v1',
+    RECURRING: 'hk_quick_expense_recurring_v1'
   };
 
-  // One-time Octopus batch (2026-12-28 + duplicate-guarded 2026-12-26 transport items)
-  // Ordered with numeric string IDs so Number(b.id) - Number(a.id) matches Apple Wallet order.
-  const OCTOPUS_BATCH_20261228 = [
-    { id: '1766956800004', categoryId: 'transport', merchant: '港鐵 MTR', amount: 2.2, payment: '八達通', date: '2026-12-28', note: '' },
-    { id: '1766956800003', categoryId: 'transport', merchant: '九巴／城巴', amount: 9.3, payment: '八達通', date: '2026-12-28', note: '' },
-    { id: '1766956800002', categoryId: 'transport', merchant: '港鐵 MTR', amount: 3.2, payment: '八達通', date: '2026-12-28', note: '' },
-    { id: '1766956800001', categoryId: 'transport', merchant: '港鐵 MTR', amount: 4.9, payment: '八達通', date: '2026-12-28', note: '' }
-  ];
-
-  const OCTOPUS_GUARDED_20261226 = [
-    { id: '1766784000005', categoryId: 'transport', merchant: '港鐵 MTR', amount: 2.2, payment: '八達通', date: '2026-12-26', note: '' },
-    { id: '1766784000004', categoryId: 'transport', merchant: '九巴／城巴', amount: 9.3, payment: '八達通', date: '2026-12-26', note: '' },
-    { id: '1766784000003', categoryId: 'transport', merchant: '港鐵 MTR', amount: 3.2, payment: '八達通', date: '2026-12-26', note: '' },
-    { id: '1766784000001', categoryId: 'transport', merchant: '港鐵 MTR', amount: 44.3, payment: '八達通', date: '2026-12-26', note: '' }
-  ];
+  const HOME_PAGE_SIZE = 50;
 
   function escapeHtml(str) {
     return String(str ?? '')
@@ -1282,7 +2364,7 @@
     el.textContent = msg;
     el.classList.add('show');
     if (toastTimer) clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => el.classList.remove('show'), 3400);
+    toastTimer = setTimeout(() => el.classList.remove('show'), 3200);
   }
 
   function getTodayStr(offsetDays = 0) {
@@ -1292,6 +2374,35 @@
     const m = String(d.getMonth() + 1).padStart(2, '0');
     const day = String(d.getDate()).padStart(2, '0');
     return `${y}-${m}-${day}`;
+  }
+
+  function getDaysInMonth(year, month1Based) {
+    return new Date(year, month1Based, 0).getDate();
+  }
+
+  function shiftYearMonth(year, month1Based, deltaMonths) {
+    const d = new Date(year, month1Based - 1 + deltaMonths, 1);
+    return { year: d.getFullYear(), month: d.getMonth() + 1 };
+  }
+
+  function isAutoTransferMerchant(merchantName) {
+    const s = String(merchantName || '');
+    return s.includes('增值') || s.includes('轉帳') || s.includes('轉賬');
+  }
+
+  function isEligibleOctopusPublicTransport(tx) {
+    if (!tx || tx.isTransfer) return false;
+    if (tx.categoryId !== 'transport' || tx.payment !== '八達通') return false;
+    const m = tx.merchant.toLowerCase();
+    if (m.includes('的士') || m.includes('uber') || m.includes('taxi') || m.includes('增值')) {
+      return false;
+    }
+    return true;
+  }
+
+  function calculatePtfssSubsidy(eligibleAmount) {
+    if (!(eligibleAmount > 500)) return 0;
+    return Math.min(400, Math.round(((eligibleAmount - 500) / 3) * 10) / 10);
   }
 
   function normalizeTx(raw) {
@@ -1306,53 +2417,28 @@
     const merchant = String(raw.merchant || '雜項').trim().slice(0, 60) || '雜項';
     const payment = String(raw.payment || PAYMENT_METHODS[0]).trim().slice(0, 60) || PAYMENT_METHODS[0];
     const note = String(raw.note ?? '').trim().slice(0, 200);
-    return { id, categoryId, merchant, amount, payment, date, note };
+    const isTransfer = Boolean(raw.isTransfer);
+    const excludeFromBudget = !isTransfer && Boolean(raw.excludeFromBudget);
+    return { id, categoryId, merchant, amount, payment, date, note, excludeFromBudget, isTransfer };
   }
 
-  function applyOneTimeOctopusImport(txs) {
-    if (localStorage.getItem(STORAGE_KEYS.IMPORT_20261228) === '1') {
-      return { txs, addedCount: 0 };
-    }
+  function normalizeBudget(raw) {
+    const src = raw && typeof raw === 'object' ? raw : {};
+    const clamp = (val, def) => {
+      const n = Number(val);
+      return Number.isFinite(n) && n >= 0 && n <= 100000000 ? Math.round(n * 100) / 100 : def;
+    };
+    return {
+      monthlyIncome: clamp(src.monthlyIncome, DEFAULT_BUDGET.monthlyIncome),
+      savingsTarget: clamp(src.savingsTarget, DEFAULT_BUDGET.savingsTarget),
+      specialReserve: clamp(src.specialReserve, DEFAULT_BUDGET.specialReserve),
+      foodCap: clamp(src.foodCap, DEFAULT_BUDGET.foodCap),
+      transportCap: clamp(src.transportCap, DEFAULT_BUDGET.transportCap)
+    };
+  }
 
-    const hadExistingLocalHistory = txs.length > 0;
-    let addedCount = 0;
-    const nextTxs = [...txs];
-
-    // 1. Add missing 2026-12-28 Octopus items
-    for (const candidate of OCTOPUS_BATCH_20261228) {
-      const exists = nextTxs.some(
-        t => String(t.id) === candidate.id ||
-          (t.date === candidate.date && t.payment === '八達通' && Math.abs(Number(t.amount) - candidate.amount) < 0.01)
-      );
-      if (!exists) {
-        nextTxs.unshift({ ...candidate });
-        addedCount++;
-      }
-    }
-
-    // 2. Only check 2026-12-26 transport items if existing local history lacks any 2026-12-26 Octopus record
-    if (hadExistingLocalHistory) {
-      const hasAny1226 = nextTxs.some(t => t.date === '2026-12-26');
-      if (!hasAny1226) {
-        for (const candidate of OCTOPUS_GUARDED_20261226) {
-          const exists = nextTxs.some(
-            t => String(t.id) === candidate.id ||
-              (t.date === candidate.date && Math.abs(Number(t.amount) - candidate.amount) < 0.01)
-          );
-          if (!exists) {
-            nextTxs.push({ ...candidate });
-            addedCount++;
-          }
-        }
-      }
-    }
-
-    localStorage.setItem(STORAGE_KEYS.IMPORT_20261228, '1');
-    if (addedCount > 0) {
-      localStorage.setItem(STORAGE_KEYS.TX, JSON.stringify(nextTxs));
-      localStorage.setItem(STORAGE_KEYS.SEEDED, '1');
-    }
-    return { txs: nextTxs, addedCount };
+  function getSpendableCap(budget) {
+    return Math.max(0, Math.round((budget.monthlyIncome - budget.savingsTarget - budget.specialReserve) * 100) / 100);
   }
 
   function loadPendingOps() {
@@ -1386,13 +2472,16 @@
     try {
       rawTxs = JSON.parse(localStorage.getItem(STORAGE_KEYS.TX) || 'null');
     } catch (_) {}
-    let txs = Array.isArray(rawTxs) ? rawTxs.map(normalizeTx).filter(Boolean) : [];
+    const txs = Array.isArray(rawTxs) ? rawTxs.map(normalizeTx).filter(Boolean) : [];
 
-    const imported = applyOneTimeOctopusImport(txs);
-    txs = imported.txs;
+    let rawBudget = null;
+    try {
+      rawBudget = JSON.parse(localStorage.getItem(STORAGE_KEYS.BUDGET) || 'null');
+    } catch (_) {}
+    const budget = normalizeBudget(rawBudget);
 
     const lastPay = localStorage.getItem(STORAGE_KEYS.LAST_PAY) || PAYMENT_METHODS[0];
-    return { merchants, txs, lastPay, importedCount: imported.addedCount };
+    return { merchants, txs, budget, lastPay };
   }
 
   const initialData = loadData();
@@ -1400,34 +2489,71 @@
   let state = {
     merchants: initialData.merchants,
     txs: initialData.txs,
+    budget: initialData.budget,
     lastPay: initialData.lastPay,
     pendingOps: loadPendingOps(),
     activePage: 'home',
+    homeFilter: 'all',
+    homeSearch: '',
+    homeLimit: HOME_PAGE_SIZE,
     statsTab: 'general',
+    statsScope: 'all', // 'all' | 'regular'
     statsYear: new Date().getFullYear(),
     statsMonth: new Date().getMonth() + 1,
-    currentCat: null,
+    editingTxId: null,
+    currentCat: CATEGORIES[0],
     currentMerchant: null,
     manageMode: false,
     amountStr: '0',
     selectedDate: getTodayStr(0),
     selectedPay: initialData.lastPay,
+    excludeFromBudget: false,
+    isTransfer: false,
+    activeDrilldown: null,
+    parsedPasteBatch: [],
+    parsedCsvBatch: [],
     cloudUser: null,
-    cloudStatus: 'idle' // 'idle' | 'syncing' | 'synced' | 'error'
+    cloudStatus: 'idle'
   };
 
   function saveState() {
     localStorage.setItem(STORAGE_KEYS.TX, JSON.stringify(state.txs));
     localStorage.setItem(STORAGE_KEYS.MERCHANTS, JSON.stringify(state.merchants));
+    localStorage.setItem(STORAGE_KEYS.BUDGET, JSON.stringify(state.budget));
     localStorage.setItem(STORAGE_KEYS.LAST_PAY, state.lastPay);
   }
 
   function formatMoney(num) {
-    return '$' + Number(num).toLocaleString('en-US', {
-      minimumFractionDigits: Number.isInteger(num) ? 0 : 1,
+    const n = Math.round(Number(num || 0) * 100) / 100;
+    const sign = n < 0 ? '-' : '';
+    const abs = Math.abs(n);
+    return sign + '$' + abs.toLocaleString('en-US', {
+      minimumFractionDigits: Number.isInteger(abs) ? 0 : 1,
       maximumFractionDigits: 2
     });
   }
+
+  function openDialogModal(id) {
+    const dlg = document.getElementById(id);
+    if (!dlg) return;
+    if (!dlg.open) dlg.showModal();
+  }
+
+  function closeDialogModal(id) {
+    const dlg = document.getElementById(id);
+    if (dlg && dlg.open) dlg.close();
+  }
+
+  // Fallback light-dismiss on backdrop click for browsers without closedby="any"
+  document.querySelectorAll('dialog.app-dialog').forEach(dlg => {
+    dlg.addEventListener('click', (e) => {
+      if (e.target === dlg) dlg.close();
+    });
+  });
+
+  document.querySelectorAll('[data-close-dialog]').forEach(btn => {
+    btn.addEventListener('click', () => closeDialogModal(btn.dataset.closeDialog));
+  });
 
   function updateSyncPillUI() {
     const pill = document.getElementById('sync-pill-btn');
@@ -1448,138 +2574,375 @@
     }
   }
 
-  function renderHome() {
+  function renderPtfssReminderBanner() {
+    const banner = document.getElementById('ptfss-claim-banner');
+    const textEl = document.getElementById('ptfss-claim-text');
+    if (!banner || !textEl) return;
+
+    const now = new Date();
+    const dayOfMonth = now.getDate();
+    if (dayOfMonth < 16) {
+      banner.classList.remove('visible');
+      return;
+    }
+
+    const prev = shiftYearMonth(now.getFullYear(), now.getMonth() + 1, -1);
+    const prevYM = `${prev.year}-${String(prev.month).padStart(2, '0')}`;
+    const dismissKey = `hk_quick_expense_ptfss_dismissed_${prevYM}`;
+    if (localStorage.getItem(dismissKey) === '1') {
+      banner.classList.remove('visible');
+      return;
+    }
+
+    const prevEligible = state.txs
+      .filter(t => t.date.startsWith(prevYM) && isEligibleOctopusPublicTransport(t))
+      .reduce((s, t) => s + t.amount, 0);
+    const prevSubsidy = calculatePtfssSubsidy(prevEligible);
+
+    if (prevSubsidy > 0) {
+      textEl.textContent = `🚇 ${prev.month}月八達通交津約 ${formatMoney(prevSubsidy)} 現已可拍卡／於 App 領取`;
+      banner.dataset.ym = prevYM;
+      banner.classList.add('visible');
+    } else {
+      banner.classList.remove('visible');
+    }
+  }
+
+  document.getElementById('ptfss-dismiss-btn').addEventListener('click', () => {
+    const banner = document.getElementById('ptfss-claim-banner');
+    const ym = banner?.dataset.ym;
+    if (ym) localStorage.setItem(`hk_quick_expense_ptfss_dismissed_${ym}`, '1');
+    banner.classList.remove('visible');
+  });
+
+  function getFilteredHomeTxs() {
     const today = getTodayStr(0);
     const currentYM = today.slice(0, 7);
+    const q = state.homeSearch.trim().toLowerCase();
 
-    let monthSum = 0;
-    let todaySum = 0;
+    return state.txs.filter(tx => {
+      if (state.homeFilter === 'month' && !tx.date.startsWith(currentYM)) return false;
+      if (state.homeFilter === 'other_unnoted') {
+        const isGeneric = tx.merchant === 'Other' || tx.merchant === '雜項';
+        if (!isGeneric || tx.note.trim().length > 0) return false;
+      }
+      if (state.homeFilter === 'special' && !tx.excludeFromBudget) return false;
 
-    state.txs.forEach(tx => {
-      if (tx.date.startsWith(currentYM)) monthSum += tx.amount;
-      if (tx.date === today) todaySum += tx.amount;
+      if (q) {
+        const catName = (CATEGORIES.find(c => c.id === tx.categoryId)?.name || '').toLowerCase();
+        const hay = `${tx.merchant} ${tx.note} ${tx.payment} ${tx.date} ${tx.amount} ${catName}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    }).toSorted((a, b) => b.date.localeCompare(a.date) || Number(b.id) - Number(a.id));
+  }
+
+  function createTxItemElement(tx, index, today, yesterday) {
+    const cat = CATEGORIES.find(c => c.id === tx.categoryId) || CATEGORIES[4];
+    const shortPay = tx.payment.split(' ')[0];
+    const dateLabel = tx.date === today ? '今天' : (tx.date === yesterday ? '昨天' : tx.date.slice(5));
+
+    const itemEl = document.createElement('div');
+    itemEl.className = index >= 12 ? 'tx-item deferred' : 'tx-item';
+    itemEl.setAttribute('role', 'button');
+    itemEl.setAttribute('tabindex', '0');
+    itemEl.setAttribute('aria-label', `編輯 ${tx.merchant} ${formatMoney(tx.amount)}`);
+
+    const openEdit = () => openEditSheet(tx.id);
+    itemEl.addEventListener('click', openEdit);
+    itemEl.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        openEdit();
+      }
     });
 
-    document.getElementById('month-total').textContent = formatMoney(monthSum);
-    document.getElementById('today-total').textContent = formatMoney(todaySum);
-    document.getElementById('tx-count-label').textContent = `${state.txs.length} 筆`;
+    const leftEl = document.createElement('div');
+    leftEl.className = 'tx-left';
+
+    const iconEl = document.createElement('div');
+    iconEl.className = 'tx-icon';
+    iconEl.textContent = cat.emoji;
+
+    const infoEl = document.createElement('div');
+    infoEl.className = 'tx-info';
+
+    const merchEl = document.createElement('div');
+    merchEl.className = 'tx-merchant';
+    merchEl.textContent = tx.merchant;
+
+    const metaEl = document.createElement('div');
+    metaEl.className = 'tx-meta';
+
+    const dateSpan = document.createElement('span');
+    dateSpan.textContent = dateLabel;
+
+    const badgeSpan = document.createElement('span');
+    badgeSpan.className = 'badge';
+    badgeSpan.textContent = shortPay;
+
+    metaEl.append(dateSpan, badgeSpan);
+
+    if (tx.excludeFromBudget) {
+      const sp = document.createElement('span');
+      sp.className = 'badge special';
+      sp.textContent = '🎯 大額專款';
+      metaEl.append(sp);
+    } else if (tx.isTransfer) {
+      const tr = document.createElement('span');
+      tr.className = 'badge transfer';
+      tr.textContent = '🔄 轉帳不計支';
+      metaEl.append(tr);
+    }
+
+    if (tx.note) {
+      const noteSpan = document.createElement('span');
+      noteSpan.className = 'tx-note-text';
+      noteSpan.textContent = `· ${tx.note}`;
+      metaEl.append(noteSpan);
+    }
+
+    infoEl.append(merchEl, metaEl);
+    leftEl.append(iconEl, infoEl);
+
+    const rightEl = document.createElement('div');
+    rightEl.className = 'tx-right';
+
+    const amtEl = document.createElement('div');
+    amtEl.className = tx.isTransfer ? 'tx-amount transfer' : 'tx-amount';
+    amtEl.textContent = formatMoney(tx.amount);
+
+    const delBtn = document.createElement('button');
+    delBtn.type = 'button';
+    delBtn.className = 'tx-del';
+    delBtn.setAttribute('aria-label', `刪除 ${tx.merchant}`);
+    delBtn.textContent = '✕';
+    delBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      deleteTx(tx.id);
+    });
+
+    rightEl.append(amtEl, delBtn);
+    itemEl.append(leftEl, rightEl);
+    return itemEl;
+  }
+
+  function renderHome() {
+    const now = new Date();
+    const today = getTodayStr(0);
+    const yesterday = getTodayStr(-1);
+    const currentYM = today.slice(0, 7);
+
+    let regularMonthSum = 0;
+    let regularBeforeTodaySum = 0;
+    let specialMonthSum = 0;
+    let transferMonthSum = 0;
+    let todayRegularSum = 0;
+
+    for (const tx of state.txs) {
+      if (tx.date.startsWith(currentYM)) {
+        if (tx.isTransfer) {
+          transferMonthSum += tx.amount;
+        } else if (tx.excludeFromBudget) {
+          specialMonthSum += tx.amount;
+        } else {
+          regularMonthSum += tx.amount;
+          if (tx.date < today) regularBeforeTodaySum += tx.amount;
+        }
+      }
+      if (tx.date === today && !tx.isTransfer && !tx.excludeFromBudget) {
+        todayRegularSum += tx.amount;
+      }
+    }
+
+    const spendableCap = getSpendableCap(state.budget);
+    const remainBudget = Math.round((spendableCap - regularMonthSum) * 100) / 100;
+    const totalDays = getDaysInMonth(now.getFullYear(), now.getMonth() + 1);
+    const daysLeftIncludingToday = Math.max(1, totalDays - now.getDate() + 1);
+    const safeDailyToday = Math.max(0, Math.round((spendableCap - regularBeforeTodaySum) / daysLeftIncludingToday));
+
+    document.getElementById('home-month-label').textContent = `${now.getMonth() + 1}月日常支出`;
+    document.getElementById('month-total').textContent = formatMoney(regularMonthSum);
+    document.getElementById('today-total').textContent = formatMoney(todayRegularSum);
+    document.getElementById('today-safe-label').textContent = `今日安全額 ${formatMoney(safeDailyToday)}`;
+
+    const extraBadgesEl = document.getElementById('month-extra-badges');
+    extraBadgesEl.replaceChildren();
+    if (specialMonthSum > 0) {
+      const b = document.createElement('span');
+      b.className = 'mini-tag special';
+      b.textContent = `另大額專款 ${formatMoney(specialMonthSum)}`;
+      extraBadgesEl.append(b);
+    }
+    if (transferMonthSum > 0) {
+      const b = document.createElement('span');
+      b.className = 'mini-tag transfer';
+      b.textContent = `增值轉帳 ${formatMoney(transferMonthSum)}`;
+      extraBadgesEl.append(b);
+    }
+
+    const remainEl = document.getElementById('budget-remain-text');
+    remainEl.classList.remove('warn', 'over');
+    if (remainBudget >= 0) {
+      remainEl.textContent = `日常可花餘額 ${formatMoney(remainBudget)}`;
+      if (spendableCap > 0 && remainBudget / spendableCap < 0.2) {
+        remainEl.classList.add('warn');
+      }
+    } else {
+      remainEl.textContent = `已超日常上限 ${formatMoney(Math.abs(remainBudget))}`;
+      remainEl.classList.add('over');
+    }
+
+    const reserveNote = state.budget.specialReserve > 0
+      ? `儲 ${formatMoney(state.budget.savingsTarget)}＋專款 ${formatMoney(state.budget.specialReserve)}`
+      : `強制儲蓄 ${formatMoney(state.budget.savingsTarget)}`;
+    document.getElementById('budget-cap-text').textContent = `上限 ${formatMoney(spendableCap)}（${reserveNote}）`;
+
+    const prog = document.getElementById('budget-progress');
+    const maxCap = spendableCap > 0 ? spendableCap : 1;
+    prog.max = maxCap;
+    prog.value = Math.min(maxCap, Math.max(0, regularMonthSum));
+    const ratio = regularMonthSum / maxCap;
+    const fillColor = ratio > 1 ? 'var(--danger)' : (ratio >= 0.78 ? 'var(--orange)' : 'var(--green)');
+    prog.style.setProperty('--progress-bar-fill', fillColor);
+
     updateSyncPillUI();
+    renderPtfssReminderBanner();
+
+    const unnotedChip = document.querySelector('#home-filter-chips [data-filter="other_unnoted"]');
+    if (unnotedChip) {
+      const unnotedTotal = state.txs.filter(t => (t.merchant === 'Other' || t.merchant === '雜項') && !t.note.trim()).length;
+      unnotedChip.textContent = unnotedTotal > 0 ? `待補註 (${unnotedTotal})` : '待補註';
+    }
+
+    const filtered = getFilteredHomeTxs();
+    document.getElementById('tx-count-label').textContent = `${filtered.length} 筆`;
 
     const listEl = document.getElementById('tx-list');
-    if (state.txs.length === 0) {
-      listEl.innerHTML = `<div class="empty-state">暫無消費紀錄<br><span style="font-size:12px;color:#636366;">點擊下方分類開始極速記賬</span></div>`;
+    if (filtered.length === 0) {
+      const msg = state.txs.length === 0
+        ? '暫無消費紀錄<br><span style="font-size:12px;color:#636366;">點擊下方分類開始極速記賬</span>'
+        : '找不到符合篩選條件的紀錄';
+      listEl.innerHTML = `<div class="empty-state">${msg}</div>`;
     } else {
-      const sorted = state.txs.toSorted((a, b) => b.date.localeCompare(a.date) || Number(b.id) - Number(a.id));
+      const visibleItems = filtered.slice(0, state.homeLimit);
       const fragment = document.createDocumentFragment();
 
-      for (const tx of sorted) {
-        const cat = CATEGORIES.find(c => c.id === tx.categoryId) || CATEGORIES[4];
-        const shortPay = tx.payment.split(' ')[0];
-        const dateLabel = tx.date === today ? '今天' : (tx.date === getTodayStr(-1) ? '昨天' : tx.date.slice(5));
+      visibleItems.forEach((tx, idx) => {
+        fragment.append(createTxItemElement(tx, idx, today, yesterday));
+      });
 
-        const itemEl = document.createElement('div');
-        itemEl.className = 'tx-item';
-
-        const leftEl = document.createElement('div');
-        leftEl.className = 'tx-left';
-
-        const iconEl = document.createElement('div');
-        iconEl.className = 'tx-icon';
-        iconEl.textContent = cat.emoji;
-
-        const infoEl = document.createElement('div');
-        infoEl.className = 'tx-info';
-
-        const merchEl = document.createElement('div');
-        merchEl.className = 'tx-merchant';
-        merchEl.textContent = tx.merchant;
-
-        const metaEl = document.createElement('div');
-        metaEl.className = 'tx-meta';
-
-        const dateSpan = document.createElement('span');
-        dateSpan.textContent = dateLabel;
-
-        const badgeSpan = document.createElement('span');
-        badgeSpan.className = 'badge';
-        badgeSpan.textContent = shortPay;
-
-        metaEl.append(dateSpan, badgeSpan);
-        if (tx.note) {
-          const noteSpan = document.createElement('span');
-          noteSpan.textContent = `· ${tx.note}`;
-          metaEl.append(noteSpan);
-        }
-
-        infoEl.append(merchEl, metaEl);
-        leftEl.append(iconEl, infoEl);
-
-        const rightEl = document.createElement('div');
-        rightEl.className = 'tx-right';
-
-        const amtEl = document.createElement('div');
-        amtEl.className = 'tx-amount';
-        amtEl.textContent = formatMoney(tx.amount);
-
-        const delBtn = document.createElement('button');
-        delBtn.className = 'tx-del';
-        delBtn.setAttribute('aria-label', '刪除');
-        delBtn.textContent = '✕';
-        delBtn.addEventListener('click', () => window.deleteTx(tx.id));
-
-        rightEl.append(amtEl, delBtn);
-        itemEl.append(leftEl, rightEl);
-        fragment.append(itemEl);
+      if (filtered.length > state.homeLimit) {
+        const moreCount = filtered.length - state.homeLimit;
+        const moreBtn = document.createElement('button');
+        moreBtn.type = 'button';
+        moreBtn.className = 'load-more-btn';
+        moreBtn.textContent = `載入更多紀錄（尚有 ${moreCount} 筆）`;
+        moreBtn.addEventListener('click', () => {
+          state.homeLimit += HOME_PAGE_SIZE;
+          renderHome();
+        });
+        fragment.append(moreBtn);
       }
 
       listEl.replaceChildren(fragment);
     }
 
     const catGrid = document.getElementById('cat-grid');
-    const catFrag = document.createDocumentFragment();
-    for (const cat of CATEGORIES) {
-      const btn = document.createElement('button');
-      btn.className = 'cat-btn';
-      btn.addEventListener('click', () => window.openSheet(cat.id));
-      const emojiSpan = document.createElement('span');
-      emojiSpan.className = 'emoji';
-      emojiSpan.textContent = cat.emoji;
-      const nameSpan = document.createElement('span');
-      nameSpan.className = 'name';
-      nameSpan.textContent = cat.name;
-      btn.append(emojiSpan, nameSpan);
-      catFrag.append(btn);
+    if (catGrid.childElementCount === 0) {
+      const catFrag = document.createDocumentFragment();
+      for (const cat of CATEGORIES) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'cat-btn';
+        btn.addEventListener('click', () => openSheet(cat.id));
+        const emojiSpan = document.createElement('span');
+        emojiSpan.className = 'emoji';
+        emojiSpan.textContent = cat.emoji;
+        const nameSpan = document.createElement('span');
+        nameSpan.className = 'name';
+        nameSpan.textContent = cat.name;
+        btn.append(emojiSpan, nameSpan);
+        catFrag.append(btn);
+      }
+      catGrid.replaceChildren(catFrag);
     }
-    catGrid.replaceChildren(catFrag);
   }
 
-  window.deleteTx = function(id) {
-    if (confirm('確定刪除此筆消費紀錄？')) {
-      state.txs = state.txs.filter(t => t.id !== id);
-      delete state.pendingOps.upserts[id];
-      if (!state.pendingOps.deletes.includes(id)) {
-        state.pendingOps.deletes.push(id);
-      }
-      savePendingOps(state.pendingOps);
-      saveState();
-      renderHome();
-      if (state.activePage === 'stats') renderStats();
-      if (window.cloudSyncDeleteTx) window.cloudSyncDeleteTx(id);
-    }
-  };
+  // Search & Filter Events
+  document.getElementById('tx-search-input').addEventListener('input', (e) => {
+    state.homeSearch = e.target.value;
+    state.homeLimit = HOME_PAGE_SIZE;
+    renderHome();
+  });
 
-  window.openSheet = function(catId) {
-    state.currentCat = CATEGORIES.find(c => c.id === catId);
+  document.getElementById('home-filter-chips').addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-filter]');
+    if (!btn) return;
+    state.homeFilter = btn.dataset.filter;
+    state.homeLimit = HOME_PAGE_SIZE;
+    document.querySelectorAll('#home-filter-chips .chip-btn').forEach(b => {
+      b.classList.toggle('active', b.dataset.filter === state.homeFilter);
+    });
+    renderHome();
+  });
+
+  function deleteTx(id) {
+    if (!confirm('確定刪除此筆消費紀錄？')) return;
+    state.txs = state.txs.filter(t => t.id !== id);
+    delete state.pendingOps.upserts[id];
+    if (!state.pendingOps.deletes.includes(id)) {
+      state.pendingOps.deletes.push(id);
+    }
+    savePendingOps(state.pendingOps);
+    saveState();
+    closeSheet();
+    renderHome();
+    if (state.activePage === 'stats') renderStats();
+    refreshDrilldownIfOpen();
+    if (window.cloudSyncDeleteTx) window.cloudSyncDeleteTx(id);
+    showToast('🗑 已刪除紀錄');
+  }
+
+  function openSheet(catId) {
+    state.editingTxId = null;
+    state.currentCat = CATEGORIES.find(c => c.id === catId) || CATEGORIES[0];
     state.manageMode = false;
     state.amountStr = '0';
     state.selectedDate = getTodayStr(0);
     state.selectedPay = state.lastPay;
+    state.excludeFromBudget = false;
+    state.isTransfer = false;
     document.getElementById('note-input').value = '';
+    document.getElementById('sheet-delete-btn').hidden = true;
 
     showLayer1();
     document.getElementById('sheet-backdrop').classList.add('open');
     document.getElementById('record-sheet').classList.add('open');
-  };
+  }
+
+  function openEditSheet(txId) {
+    const tx = state.txs.find(t => t.id === txId);
+    if (!tx) return;
+    state.editingTxId = tx.id;
+    state.currentCat = CATEGORIES.find(c => c.id === tx.categoryId) || CATEGORIES[4];
+    state.currentMerchant = tx.merchant;
+    state.manageMode = false;
+    state.amountStr = String(tx.amount);
+    state.selectedDate = tx.date;
+    state.selectedPay = PAYMENT_METHODS.includes(tx.payment) ? tx.payment : PAYMENT_METHODS[0];
+    state.excludeFromBudget = Boolean(tx.excludeFromBudget);
+    state.isTransfer = Boolean(tx.isTransfer);
+    document.getElementById('note-input').value = tx.note || '';
+
+    const delBtn = document.getElementById('sheet-delete-btn');
+    delBtn.hidden = false;
+    delBtn.onclick = () => deleteTx(tx.id);
+
+    showLayer2();
+    document.getElementById('sheet-backdrop').classList.add('open');
+    document.getElementById('record-sheet').classList.add('open');
+  }
 
   function closeSheet() {
     document.getElementById('sheet-backdrop').classList.remove('open');
@@ -1588,10 +2951,25 @@
 
   document.getElementById('sheet-backdrop').addEventListener('click', closeSheet);
 
+  function getMerchant30DayCounts(catId) {
+    const cutoff = getTodayStr(-30);
+    const counts = new Map();
+    for (const tx of state.txs) {
+      if (tx.categoryId === catId && tx.date >= cutoff) {
+        counts.set(tx.merchant, (counts.get(tx.merchant) || 0) + 1);
+      }
+    }
+    return counts;
+  }
+
   function showLayer1() {
     document.getElementById('layer1').classList.remove('hidden');
     document.getElementById('layer2').classList.remove('active');
     document.getElementById('sheet-title').textContent = `${state.currentCat.emoji} ${state.currentCat.name}`;
+    document.getElementById('layer1-hint').textContent = state.manageMode
+      ? '點擊商戶即可從清單移除'
+      : '已按近 30 日使用次數自動排序常用商戶';
+
     const rightBtn = document.getElementById('sheet-right-btn');
     rightBtn.textContent = state.manageMode ? '完成' : '管理商戶';
     rightBtn.classList.toggle('active', state.manageMode);
@@ -1603,81 +2981,242 @@
   }
 
   function renderMerchants() {
-    const list = state.merchants[state.currentCat.id] || [];
+    const baseList = [...(state.merchants[state.currentCat.id] || [])];
+    const counts = getMerchant30DayCounts(state.currentCat.id);
+
+    // Include any historical merchants in this category so user can pick e.g. 壽司郎 even on a fresh browser
+    for (const [mName] of counts.entries()) {
+      if (!baseList.includes(mName) && baseList.length < 50) {
+        baseList.push(mName);
+      }
+    }
+
+    const displayList = state.manageMode
+      ? baseList
+      : baseList.toSorted((a, b) => (counts.get(b) || 0) - (counts.get(a) || 0));
+
     const grid = document.getElementById('merchant-grid');
     const frag = document.createDocumentFragment();
 
-    list.forEach((m, idx) => {
+    for (const m of displayList) {
+      const freq = counts.get(m) || 0;
       const btn = document.createElement('button');
-      btn.className = 'merchant-btn';
-      btn.textContent = m;
+      btn.type = 'button';
+      btn.className = freq >= 3 && !state.manageMode ? 'merchant-btn frequent' : 'merchant-btn';
+
+      const titleSpan = document.createElement('span');
+      titleSpan.textContent = m;
+      btn.append(titleSpan);
+
+      if (freq > 0 && !state.manageMode) {
+        const freqSpan = document.createElement('span');
+        freqSpan.className = 'merchant-freq';
+        freqSpan.textContent = `30日 ${freq} 次`;
+        btn.append(freqSpan);
+      }
+
       if (state.manageMode) {
         const badge = document.createElement('span');
         badge.className = 'del-badge';
         badge.textContent = '✕';
         btn.append(badge);
       }
-      btn.addEventListener('click', () => window.handleMerchantClick(m, idx));
+
+      btn.addEventListener('click', () => handleMerchantClick(m));
       frag.append(btn);
-    });
+    }
 
     const addBtn = document.createElement('button');
+    addBtn.type = 'button';
     addBtn.className = 'merchant-btn add-btn';
     addBtn.textContent = '+ 新增商戶';
-    addBtn.addEventListener('click', () => window.openAddMerchant());
+    addBtn.addEventListener('click', () => {
+      document.getElementById('new-merchant-input').value = '';
+      openDialogModal('add-dialog');
+      setTimeout(() => document.getElementById('new-merchant-input').focus(), 80);
+    });
     frag.append(addBtn);
 
     grid.replaceChildren(frag);
   }
 
-  window.handleMerchantClick = function(name, idx) {
+  function handleMerchantClick(name) {
     if (state.manageMode) {
-      state.merchants[state.currentCat.id].splice(idx, 1);
+      state.merchants[state.currentCat.id] = (state.merchants[state.currentCat.id] || []).filter(item => item !== name);
       saveState();
       renderMerchants();
       if (window.cloudSyncSaveMerchants) window.cloudSyncSaveMerchants();
       return;
     }
     state.currentMerchant = name;
-    showLayer2();
-  };
-
-  window.openAddMerchant = function() {
-    document.getElementById('new-merchant-input').value = '';
-    document.getElementById('add-dialog').classList.add('open');
-    setTimeout(() => document.getElementById('new-merchant-input').focus(), 100);
-  };
-
-  document.getElementById('cancel-add-btn').onclick = () => {
-    document.getElementById('add-dialog').classList.remove('open');
-  };
-
-  document.getElementById('confirm-add-btn').onclick = () => {
-    const val = document.getElementById('new-merchant-input').value.trim().slice(0, 60);
-    if (val) {
-      if (!state.merchants[state.currentCat.id].includes(val) && state.merchants[state.currentCat.id].length < 50) {
-        state.merchants[state.currentCat.id].push(val);
-        saveState();
-        if (window.cloudSyncSaveMerchants) window.cloudSyncSaveMerchants();
-      }
-      document.getElementById('add-dialog').classList.remove('open');
-      renderMerchants();
+    if (!state.editingTxId) {
+      state.isTransfer = isAutoTransferMerchant(name);
+      if (state.isTransfer) state.excludeFromBudget = false;
     }
-  };
+    showLayer2();
+  }
+
+  document.getElementById('confirm-add-btn').addEventListener('click', () => {
+    const val = document.getElementById('new-merchant-input').value.trim().slice(0, 60);
+    if (!val) return;
+    const list = state.merchants[state.currentCat.id] || [];
+    if (!list.includes(val) && list.length < 50) {
+      list.push(val);
+      state.merchants[state.currentCat.id] = list;
+      saveState();
+      if (window.cloudSyncSaveMerchants) window.cloudSyncSaveMerchants();
+    }
+    closeDialogModal('add-dialog');
+    renderMerchants();
+  });
+
+  function getFrequentAmountsForMerchant(merchantName) {
+    const freqMap = new Map();
+    for (const tx of state.txs) {
+      if (tx.merchant === merchantName && tx.amount > 0) {
+        const key = Math.round(tx.amount * 100) / 100;
+        freqMap.set(key, (freqMap.get(key) || 0) + 1);
+      }
+    }
+    const ranked = [...freqMap.entries()]
+      .toSorted((a, b) => b[1] - a[1] || a[0] - b[0])
+      .map(([amt]) => amt);
+
+    const fallbacks = QUICK_AMOUNT_FALLBACKS[merchantName] || [];
+    for (const fb of fallbacks) {
+      if (!ranked.includes(fb)) ranked.push(fb);
+    }
+    return ranked.slice(0, 4);
+  }
+
+  function renderCatSwitchStrip() {
+    const strip = document.getElementById('cat-switch-strip');
+    const frag = document.createDocumentFragment();
+    for (const cat of CATEGORIES) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `cat-switch-pill ${state.currentCat.id === cat.id ? 'active' : ''}`;
+      btn.textContent = `${cat.emoji} ${cat.name}`;
+      btn.addEventListener('click', () => {
+        state.currentCat = cat;
+        document.getElementById('sheet-title').textContent = state.editingTxId
+          ? `✏️ ${cat.emoji} ${state.currentMerchant}`
+          : `${cat.emoji} ${state.currentMerchant}`;
+        renderCatSwitchStrip();
+        renderQuickNoteTags();
+      });
+      frag.append(btn);
+    }
+    strip.replaceChildren(frag);
+  }
+
+  function renderQuickAmounts() {
+    const box = document.getElementById('quick-amounts-box');
+    if (state.editingTxId) {
+      box.classList.add('hidden');
+      box.replaceChildren();
+      return;
+    }
+    const amounts = getFrequentAmountsForMerchant(state.currentMerchant);
+    if (amounts.length === 0) {
+      box.classList.add('hidden');
+      box.replaceChildren();
+      return;
+    }
+    box.classList.remove('hidden');
+    const frag = document.createDocumentFragment();
+
+    const lbl = document.createElement('span');
+    lbl.className = 'quick-amt-label';
+    lbl.textContent = '⚡ 一按即存：';
+    frag.append(lbl);
+
+    for (const amt of amounts) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'quick-amt-pill';
+      btn.textContent = formatMoney(amt);
+      btn.addEventListener('click', () => {
+        state.amountStr = String(amt);
+        updateAmountDisplay();
+        saveCurrentTx(true);
+      });
+      frag.append(btn);
+    }
+    box.replaceChildren(frag);
+  }
+
+  function renderQuickNoteTags() {
+    const strip = document.getElementById('quick-notes-strip');
+    const tags = QUICK_NOTE_TAGS[state.currentCat.id] || QUICK_NOTE_TAGS.other;
+    const noteInput = document.getElementById('note-input');
+    const currentNote = noteInput.value.trim();
+
+    const frag = document.createDocumentFragment();
+    for (const tag of tags) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      const isSelected = currentNote.split(/\s+/).includes(tag);
+      btn.className = isSelected ? 'note-tag-btn active' : 'note-tag-btn';
+      btn.textContent = `#${tag}`;
+      btn.addEventListener('click', () => {
+        const parts = noteInput.value.trim().split(/\s+/).filter(Boolean);
+        const idx = parts.indexOf(tag);
+        if (idx >= 0) {
+          parts.splice(idx, 1);
+        } else {
+          parts.push(tag);
+        }
+        noteInput.value = parts.join(' ').slice(0, 80);
+        renderQuickNoteTags();
+      });
+      frag.append(btn);
+    }
+    strip.replaceChildren(frag);
+  }
+
+  document.getElementById('note-input').addEventListener('input', renderQuickNoteTags);
+
+  function renderFlagPills() {
+    const spBtn = document.getElementById('flag-special-btn');
+    const trBtn = document.getElementById('flag-transfer-btn');
+    spBtn.classList.toggle('active-special', state.excludeFromBudget);
+    trBtn.classList.toggle('active-transfer', state.isTransfer);
+  }
+
+  document.getElementById('flag-special-btn').addEventListener('click', () => {
+    state.excludeFromBudget = !state.excludeFromBudget;
+    if (state.excludeFromBudget) state.isTransfer = false;
+    renderFlagPills();
+  });
+
+  document.getElementById('flag-transfer-btn').addEventListener('click', () => {
+    state.isTransfer = !state.isTransfer;
+    if (state.isTransfer) state.excludeFromBudget = false;
+    renderFlagPills();
+  });
 
   function showLayer2() {
     document.getElementById('layer1').classList.add('hidden');
     document.getElementById('layer2').classList.add('active');
-    document.getElementById('sheet-title').textContent = `${state.currentCat.emoji} ${state.currentMerchant}`;
+    const prefix = state.editingTxId ? '✏️ ' : '';
+    document.getElementById('sheet-title').textContent = `${prefix}${state.currentCat.emoji} ${state.currentMerchant}`;
+
     const rightBtn = document.getElementById('sheet-right-btn');
-    rightBtn.textContent = '‹ 重選商戶';
+    rightBtn.textContent = '‹ 改選商戶';
     rightBtn.classList.remove('active');
     rightBtn.onclick = () => {
       state.manageMode = false;
       showLayer1();
     };
 
+    document.getElementById('save-tx-btn').innerHTML = state.editingTxId ? '更新<br>紀錄' : '確認<br>儲存';
+
+    renderCatSwitchStrip();
+    renderQuickAmounts();
     updateDatePills();
+    renderQuickNoteTags();
+    renderFlagPills();
     renderPayPills();
     updateAmountDisplay();
   }
@@ -1700,23 +3239,24 @@
   }
 
   document.querySelectorAll('.date-pill[data-date-mode]').forEach(btn => {
-    btn.onclick = () => {
+    btn.addEventListener('click', () => {
       state.selectedDate = btn.dataset.dateMode === 'today' ? getTodayStr(0) : getTodayStr(-1);
       updateDatePills();
-    };
+    });
   });
 
   const customDateInput = document.getElementById('custom-date-input');
-  document.getElementById('custom-date-btn').onclick = () => {
+  document.getElementById('custom-date-btn').addEventListener('click', () => {
     customDateInput.value = state.selectedDate;
-    customDateInput.showPicker ? customDateInput.showPicker() : customDateInput.click();
-  };
-  customDateInput.onchange = (e) => {
+    if (customDateInput.showPicker) customDateInput.showPicker();
+    else customDateInput.click();
+  });
+  customDateInput.addEventListener('change', (e) => {
     if (e.target.value) {
       state.selectedDate = e.target.value;
       updateDatePills();
     }
-  };
+  });
 
   function renderPayPills() {
     const container = document.getElementById('pay-pills');
@@ -1724,25 +3264,24 @@
     for (const pm of PAYMENT_METHODS) {
       const label = pm.includes('Alipay') ? '電子支付' : (pm.includes('Apple') ? '銀行卡' : pm);
       const btn = document.createElement('button');
+      btn.type = 'button';
       btn.className = `pay-pill ${state.selectedPay === pm ? 'active' : ''}`;
       btn.textContent = label;
-      btn.addEventListener('click', () => window.selectPay(pm));
+      btn.addEventListener('click', () => {
+        state.selectedPay = pm;
+        renderPayPills();
+      });
       frag.append(btn);
     }
     container.replaceChildren(frag);
   }
-
-  window.selectPay = function(pm) {
-    state.selectedPay = pm;
-    renderPayPills();
-  };
 
   function updateAmountDisplay() {
     document.getElementById('amount-display').textContent = state.amountStr;
   }
 
   document.querySelectorAll('.key-btn[data-key]').forEach(btn => {
-    btn.onclick = () => {
+    btn.addEventListener('click', () => {
       const k = btn.dataset.key;
       if (k === 'CLEAR') {
         state.amountStr = '0';
@@ -1757,110 +3296,294 @@
         }
         if (state.amountStr === '0') {
           state.amountStr = (k === '00' || k === '0') ? '0' : k;
-        } else {
-          if (state.amountStr.length < 8) state.amountStr += k;
+        } else if (state.amountStr.length < 8) {
+          state.amountStr += k;
         }
       }
       updateAmountDisplay();
-    };
+    });
   });
 
-  document.getElementById('save-tx-btn').onclick = () => {
-    const val = parseFloat(state.amountStr);
-    if (!val || val <= 0 || val > 100000000) return;
+  document.querySelectorAll('[data-calc]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const cur = parseFloat(state.amountStr);
+      if (!(cur > 0)) {
+        showToast('請先輸入金額再計算');
+        return;
+      }
+      let nextVal = cur;
+      if (btn.dataset.calc === 'plus10') {
+        nextVal = Math.round(cur * 1.1 * 10) / 10;
+        showToast(`已計加一服務費：${formatMoney(nextVal)}`);
+      } else if (btn.dataset.calc === 'half') {
+        nextVal = Math.round((cur / 2) * 10) / 10;
+        showToast(`已計 AA 除二：${formatMoney(nextVal)}`);
+      }
+      state.amountStr = String(nextVal);
+      updateAmountDisplay();
+    });
+  });
 
-    const newTx = {
-      id: String(Date.now()),
+  function upsertTransactionsLocalAndCloud(txArray) {
+    const cleanList = txArray.map(normalizeTx).filter(Boolean);
+    if (cleanList.length === 0) return 0;
+
+    const existingMap = new Map(state.txs.map(t => [t.id, t]));
+    for (const tx of cleanList) {
+      existingMap.set(tx.id, tx);
+      state.pendingOps.upserts[tx.id] = tx;
+      state.pendingOps.deletes = state.pendingOps.deletes.filter(d => d !== tx.id);
+
+      // Ensure merchant is remembered in that category's quick-pick list
+      const catList = state.merchants[tx.categoryId] || [];
+      if (!catList.includes(tx.merchant) && catList.length < 50) {
+        catList.push(tx.merchant);
+        state.merchants[tx.categoryId] = catList;
+      }
+    }
+
+    state.txs = [...existingMap.values()];
+    savePendingOps(state.pendingOps);
+    saveState();
+    renderHome();
+    if (state.activePage === 'stats') renderStats();
+    refreshDrilldownIfOpen();
+
+    if (cleanList.length === 1) {
+      if (window.cloudSyncUpsertTx) window.cloudSyncUpsertTx(cleanList[0]);
+    } else if (window.cloudSyncBatchUpsertTxs) {
+      window.cloudSyncBatchUpsertTxs(cleanList);
+    }
+    if (window.cloudSyncSaveMerchants) window.cloudSyncSaveMerchants();
+    return cleanList.length;
+  }
+
+  function saveCurrentTx(isQuick = false) {
+    const val = parseFloat(state.amountStr);
+    if (!val || val <= 0 || val > 100000000) {
+      showToast('請先輸入有效金額');
+      return;
+    }
+
+    const isEditing = Boolean(state.editingTxId);
+    const txObj = {
+      id: isEditing ? state.editingTxId : String(Date.now()),
       categoryId: state.currentCat.id,
       merchant: String(state.currentMerchant || '雜項').slice(0, 60),
       amount: Math.round(val * 100) / 100,
       payment: state.selectedPay,
       date: state.selectedDate,
-      note: document.getElementById('note-input').value.trim().slice(0, 200)
+      note: document.getElementById('note-input').value.trim().slice(0, 200),
+      excludeFromBudget: !state.isTransfer && Boolean(state.excludeFromBudget),
+      isTransfer: Boolean(state.isTransfer)
     };
 
-    state.txs.unshift(newTx);
     state.lastPay = state.selectedPay;
-    state.pendingOps.upserts[newTx.id] = newTx;
-    state.pendingOps.deletes = state.pendingOps.deletes.filter(d => d !== newTx.id);
-    savePendingOps(state.pendingOps);
-    saveState();
+    upsertTransactionsLocalAndCloud([txObj]);
     closeSheet();
-    renderHome();
 
-    if (window.cloudSyncUpsertTx) window.cloudSyncUpsertTx(newTx);
-    if (window.cloudSyncSaveMerchants) window.cloudSyncSaveMerchants();
-  };
+    if (isEditing) {
+      showToast(`✅ 已更新：${txObj.merchant} ${formatMoney(txObj.amount)}`);
+    } else if (isQuick) {
+      showToast(`⚡ 極速入數：${txObj.merchant} ${formatMoney(txObj.amount)}`);
+    }
+  }
+
+  document.getElementById('save-tx-btn').addEventListener('click', () => saveCurrentTx(false));
+
+  // Budget Settings Dialog
+  function updateBudgetLivePreview() {
+    const draft = normalizeBudget({
+      monthlyIncome: document.getElementById('cfg-income').value,
+      savingsTarget: document.getElementById('cfg-savings').value,
+      specialReserve: document.getElementById('cfg-reserve').value,
+      foodCap: document.getElementById('cfg-food').value,
+      transportCap: document.getElementById('cfg-transport').value
+    });
+    const cap = getSpendableCap(draft);
+    const daily = Math.round(cap / 30);
+    const buffer = Math.max(0, cap - draft.foodCap - draft.transportCap);
+    document.getElementById('budget-live-preview').innerHTML =
+      `📌 扣除儲蓄與專款後，每月日常可花上限：<strong>${formatMoney(cap)}</strong>（日均約 <strong>${formatMoney(daily)}</strong>）<br>` +
+      `🍜 飲食 ${formatMoney(draft.foodCap)} ＋ 🚇 交通 ${formatMoney(draft.transportCap)} 後，娛樂／彈性緩衝尚有 <strong>${formatMoney(buffer)}</strong>`;
+  }
+
+  function openBudgetSettings() {
+    document.getElementById('cfg-income').value = state.budget.monthlyIncome;
+    document.getElementById('cfg-savings').value = state.budget.savingsTarget;
+    document.getElementById('cfg-reserve').value = state.budget.specialReserve;
+    document.getElementById('cfg-food').value = state.budget.foodCap;
+    document.getElementById('cfg-transport').value = state.budget.transportCap;
+    updateBudgetLivePreview();
+    openDialogModal('budget-dialog');
+  }
+
+  document.getElementById('open-budget-btn').addEventListener('click', openBudgetSettings);
+  ['cfg-income', 'cfg-savings', 'cfg-reserve', 'cfg-food', 'cfg-transport'].forEach(id => {
+    document.getElementById(id).addEventListener('input', updateBudgetLivePreview);
+  });
+
+  document.getElementById('save-budget-btn').addEventListener('click', () => {
+    state.budget = normalizeBudget({
+      monthlyIncome: document.getElementById('cfg-income').value,
+      savingsTarget: document.getElementById('cfg-savings').value,
+      specialReserve: document.getElementById('cfg-reserve').value,
+      foodCap: document.getElementById('cfg-food').value,
+      transportCap: document.getElementById('cfg-transport').value
+    });
+    localStorage.setItem(STORAGE_KEYS.BUDGET_DIRTY, '1');
+    saveState();
+    closeDialogModal('budget-dialog');
+    renderHome();
+    if (state.activePage === 'stats') renderStats();
+    if (window.cloudSyncSaveBudget) window.cloudSyncSaveBudget();
+    showToast('✅ 已更新每月預算與儲蓄目標');
+  });
 
   // Navigation
-  document.getElementById('nav-home').onclick = () => {
+  document.getElementById('nav-home').addEventListener('click', () => {
     state.activePage = 'home';
     document.getElementById('page-home').classList.add('active');
     document.getElementById('page-stats').classList.remove('active');
     document.getElementById('nav-home').classList.add('active');
     document.getElementById('nav-stats').classList.remove('active');
     renderHome();
-  };
+  });
 
-  document.getElementById('nav-stats').onclick = () => {
+  document.getElementById('nav-stats').addEventListener('click', () => {
     state.activePage = 'stats';
     document.getElementById('page-stats').classList.add('active');
     document.getElementById('page-home').classList.remove('active');
     document.getElementById('nav-stats').classList.add('active');
     document.getElementById('nav-home').classList.remove('active');
     renderStats();
-  };
+  });
 
   // Stats Controls
-  document.getElementById('prev-month').onclick = () => {
-    state.statsMonth--;
-    if (state.statsMonth < 1) {
-      state.statsMonth = 12;
-      state.statsYear--;
-    }
+  document.getElementById('prev-month').addEventListener('click', () => {
+    const prev = shiftYearMonth(state.statsYear, state.statsMonth, -1);
+    state.statsYear = prev.year;
+    state.statsMonth = prev.month;
     renderStats();
-  };
+  });
 
-  document.getElementById('next-month').onclick = () => {
-    state.statsMonth++;
-    if (state.statsMonth > 12) {
-      state.statsMonth = 1;
-      state.statsYear++;
-    }
+  document.getElementById('next-month').addEventListener('click', () => {
+    const next = shiftYearMonth(state.statsYear, state.statsMonth, 1);
+    state.statsYear = next.year;
+    state.statsMonth = next.month;
     renderStats();
-  };
+  });
 
-  document.getElementById('tab-general').onclick = () => {
+  document.getElementById('tab-general').addEventListener('click', () => {
     state.statsTab = 'general';
     document.getElementById('tab-general').classList.add('active');
     document.getElementById('tab-detailed').classList.remove('active');
     renderStats();
-  };
+  });
 
-  document.getElementById('tab-detailed').onclick = () => {
+  document.getElementById('tab-detailed').addEventListener('click', () => {
     state.statsTab = 'detailed';
     document.getElementById('tab-detailed').classList.add('active');
     document.getElementById('tab-general').classList.remove('active');
     renderStats();
-  };
+  });
+
+  // Drilldown Modal
+  function openDrilldown(filterSpec) {
+    state.activeDrilldown = filterSpec;
+    renderDrilldownContent();
+    openDialogModal('drilldown-dialog');
+  }
+
+  function refreshDrilldownIfOpen() {
+    const dlg = document.getElementById('drilldown-dialog');
+    if (dlg && dlg.open && state.activeDrilldown) {
+      renderDrilldownContent();
+    }
+  }
+
+  function renderDrilldownContent() {
+    const spec = state.activeDrilldown;
+    if (!spec) return;
+    const ym = `${state.statsYear}-${String(state.statsMonth).padStart(2, '0')}`;
+    const list = state.txs.filter(t => {
+      if (!t.date.startsWith(ym) || t.isTransfer) return false;
+      if (state.statsScope === 'regular' && t.excludeFromBudget) return false;
+      if (spec.type === 'category') return t.categoryId === spec.value;
+      if (spec.type === 'merchant') return t.merchant === spec.value;
+      if (spec.type === 'payment') return t.payment === spec.value;
+      return false;
+    }).toSorted((a, b) => b.date.localeCompare(a.date) || Number(b.id) - Number(a.id));
+
+    const sum = list.reduce((s, t) => s + t.amount, 0);
+    const avg = list.length > 0 ? sum / list.length : 0;
+
+    document.getElementById('drilldown-title').textContent = spec.label;
+    document.getElementById('drilldown-subtitle').textContent =
+      `${state.statsYear}年${state.statsMonth}月 · 共 ${list.length} 筆 · 合計 ${formatMoney(sum)}（平均 ${formatMoney(avg)}/筆，點擊可編輯）`;
+
+    const container = document.getElementById('drilldown-list');
+    if (list.length === 0) {
+      container.innerHTML = `<div class="empty-state" style="padding:20px;">無符合紀錄</div>`;
+      return;
+    }
+
+    const today = getTodayStr(0);
+    const yest = getTodayStr(-1);
+    const frag = document.createDocumentFragment();
+    list.forEach((tx, idx) => {
+      frag.append(createTxItemElement(tx, idx, today, yest));
+    });
+    container.replaceChildren(frag);
+  }
 
   function renderStats() {
     const ym = `${state.statsYear}-${String(state.statsMonth).padStart(2, '0')}`;
     document.getElementById('stats-month-label').textContent = `${state.statsYear}年${state.statsMonth}月`;
 
-    const monthTxs = state.txs.filter(t => t.date.startsWith(ym));
-    const total = monthTxs.reduce((sum, t) => sum + t.amount, 0);
+    const rawMonthTxs = state.txs.filter(t => t.date.startsWith(ym));
+    const transferTxs = rawMonthTxs.filter(t => t.isTransfer);
+    const specialTxs = rawMonthTxs.filter(t => !t.isTransfer && t.excludeFromBudget);
+    const regularTxs = rawMonthTxs.filter(t => !t.isTransfer && !t.excludeFromBudget);
+
+    const transferSum = transferTxs.reduce((s, t) => s + t.amount, 0);
+    const specialSum = specialTxs.reduce((s, t) => s + t.amount, 0);
+    const regularSum = regularTxs.reduce((s, t) => s + t.amount, 0);
+    const grossExpenseSum = regularSum + specialSum;
+
+    const scopedTxs = state.statsScope === 'regular' ? regularTxs : [...regularTxs, ...specialTxs];
+    const scopedTotal = scopedTxs.reduce((s, t) => s + t.amount, 0);
+    const spendableCap = getSpendableCap(state.budget);
+
+    // PTFSS calculation for this month
+    const eligibleOctopus = rawMonthTxs
+      .filter(isEligibleOctopusPublicTransport)
+      .reduce((s, t) => s + t.amount, 0);
+    const ptfssSubsidy = calculatePtfssSubsidy(eligibleOctopus);
+    const totalTransportAll = scopedTxs
+      .filter(t => t.categoryId === 'transport')
+      .reduce((s, t) => s + t.amount, 0);
+    const netTransport = Math.max(0, totalTransportAll - ptfssSubsidy);
+
+    // Projected net monthly surplus (Income - gross expenses + PTFSS subsidy)
+    const projectedSurplus = Math.round((state.budget.monthlyIncome - grossExpenseSum + ptfssSubsidy) * 100) / 100;
+
     const container = document.getElementById('stats-content');
 
     if (state.statsTab === 'general') {
+      // 1. Category breakdown with target caps
       const catHtml = CATEGORIES.map(cat => {
-        const sum = monthTxs.filter(t => t.categoryId === cat.id).reduce((s, t) => s + t.amount, 0);
-        const pct = total > 0 ? Math.round((sum / total) * 100) : 0;
+        const sum = scopedTxs.filter(t => t.categoryId === cat.id).reduce((s, t) => s + t.amount, 0);
+        const pct = scopedTotal > 0 ? Math.round((sum / scopedTotal) * 100) : 0;
+        const capHint = cat.id === 'food' && state.budget.foodCap > 0
+          ? ` · 目標 ${formatMoney(state.budget.foodCap)}`
+          : (cat.id === 'transport' && state.budget.transportCap > 0 ? ` · 目標 ${formatMoney(state.budget.transportCap)}` : '');
+
         return `
-          <div class="bar-row">
+          <div class="bar-row" data-drill-type="category" data-drill-val="${cat.id}" data-drill-label="${cat.emoji} ${escapeHtml(cat.name)}明細">
             <div class="bar-top">
-              <span>${cat.emoji} ${escapeHtml(cat.name)}</span>
-              <span style="font-variant-numeric: tabular-nums;">${formatMoney(sum)} <span style="color:var(--text-secondary);">(${pct}%)</span></span>
+              <span>${cat.emoji} ${escapeHtml(cat.name)} <span style="color:var(--text-tertiary);font-size:11px;">›</span><span style="color:var(--text-secondary);font-size:11px;">${capHint}</span></span>
+              <span style="font-variant-numeric: tabular-nums;">${formatMoney(sum)} <span style="color:var(--text-secondary);font-size:11.5px;">(${pct}%)</span></span>
             </div>
             <div class="bar-track">
               <div class="bar-fill" style="width:${pct}%; background:${cat.color};"></div>
@@ -1869,31 +3592,73 @@
         `;
       }).join('');
 
+      // 2. 6-month trend bars ending at statsYear-statsMonth
+      const trendMonths = [];
+      for (let offset = -5; offset <= 0; offset++) {
+        const mObj = shiftYearMonth(state.statsYear, state.statsMonth, offset);
+        const mKey = `${mObj.year}-${String(mObj.month).padStart(2, '0')}`;
+        let reg = 0;
+        let sp = 0;
+        for (const t of state.txs) {
+          if (t.date.startsWith(mKey) && !t.isTransfer) {
+            if (t.excludeFromBudget) sp += t.amount;
+            else reg += t.amount;
+          }
+        }
+        trendMonths.push({ ...mObj, mKey, reg, sp, tot: reg + sp });
+      }
+      const maxTrendVal = Math.max(spendableCap, ...trendMonths.map(m => state.statsScope === 'regular' ? m.reg : m.tot), 100);
+      const chartMaxH = 88;
+      const capBottomPx = Math.min(chartMaxH, Math.round((spendableCap / maxTrendVal) * chartMaxH)) + 20;
+
+      const trendColsHtml = trendMonths.map(m => {
+        const shownTot = state.statsScope === 'regular' ? m.reg : m.tot;
+        const regH = Math.max(shownTot > 0 ? 3 : 0, Math.round((m.reg / maxTrendVal) * chartMaxH));
+        const spH = state.statsScope === 'regular' ? 0 : Math.round((m.sp / maxTrendVal) * chartMaxH);
+        const isCurrent = m.year === state.statsYear && m.month === state.statsMonth;
+        const isOver = spendableCap > 0 && m.reg > spendableCap;
+        return `
+          <button type="button" class="trend-col ${isCurrent ? 'current' : ''} ${isOver ? 'over' : ''}" data-jump-year="${m.year}" data-jump-month="${m.month}">
+            <span class="trend-val">${shownTot > 0 ? formatMoney(Math.round(shownTot)) : '$0'}</span>
+            <div class="trend-bar-stack" style="height:${Math.max(4, regH + spH)}px;">
+              ${spH > 0 ? `<div class="trend-seg-special" style="height:${spH}px;"></div>` : ''}
+              <div class="trend-seg-regular" style="height:${regH}px;"></div>
+            </div>
+            <span class="trend-month">${m.month}月</span>
+          </button>
+        `;
+      }).join('');
+
+      // 3. Merchant Ranking
       const merchantMap = {};
-      monthTxs.forEach(t => {
+      scopedTxs.forEach(t => {
         if (!merchantMap[t.merchant]) merchantMap[t.merchant] = { count: 0, sum: 0 };
         merchantMap[t.merchant].count++;
         merchantMap[t.merchant].sum += t.amount;
       });
       const ranks = Object.entries(merchantMap).toSorted((a, b) => b[1].sum - a[1].sum);
-      const rankHtml = ranks.length ? ranks.map(([name, info], i) => `
-        <div class="rank-row">
-          <div class="rank-left">
-            <span class="rank-num ${i < 3 ? 'top' : ''}">${i + 1}</span>
-            <span>${escapeHtml(name)}</span>
-            <span style="font-size:11px;color:var(--text-secondary);">光顧 ${info.count} 次</span>
-          </div>
-          <span style="font-weight:700;font-variant-numeric:tabular-nums;">${formatMoney(info.sum)}</span>
-        </div>
-      `).join('') : `<div style="color:var(--text-secondary);font-size:13px;">本月暫無消費數據</div>`;
-
-      const payHtml = PAYMENT_METHODS.map(pm => {
-        const sum = monthTxs.filter(t => t.payment === pm).reduce((s, t) => s + t.amount, 0);
-        const pct = total > 0 ? Math.round((sum / total) * 100) : 0;
+      const rankHtml = ranks.length ? ranks.map(([name, info], i) => {
+        const avg = Math.round((info.sum / info.count) * 10) / 10;
         return `
-          <div class="bar-row">
+          <div class="rank-row" data-drill-type="merchant" data-drill-val="${escapeHtml(name)}" data-drill-label="🏪 ${escapeHtml(name)}">
+            <div class="rank-left">
+              <span class="rank-num ${i < 3 ? 'top' : ''}">${i + 1}</span>
+              <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(name)}</span>
+              <span style="font-size:11px;color:var(--text-secondary);white-space:nowrap;">${info.count}次 · 均${formatMoney(avg)}</span>
+            </div>
+            <span style="font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;">${formatMoney(info.sum)} <span style="color:var(--text-tertiary);font-weight:400;">›</span></span>
+          </div>
+        `;
+      }).join('') : `<div style="color:var(--text-secondary);font-size:13px;">本月暫無消費數據</div>`;
+
+      // 4. Payment Method Distribution
+      const payHtml = PAYMENT_METHODS.map(pm => {
+        const sum = scopedTxs.filter(t => t.payment === pm).reduce((s, t) => s + t.amount, 0);
+        const pct = scopedTotal > 0 ? Math.round((sum / scopedTotal) * 100) : 0;
+        return `
+          <div class="bar-row" data-drill-type="payment" data-drill-val="${escapeHtml(pm)}" data-drill-label="💳 ${escapeHtml(pm)}">
             <div class="bar-top">
-              <span>${escapeHtml(pm)}</span>
+              <span>${escapeHtml(pm)} <span style="color:var(--text-tertiary);font-size:11px;">›</span></span>
               <span style="font-variant-numeric: tabular-nums;">${formatMoney(sum)} <span style="color:var(--text-secondary);">(${pct}%)</span></span>
             </div>
             <div class="bar-track">
@@ -1903,21 +3668,136 @@
         `;
       }).join('');
 
+      const ptfssProgressMax = eligibleOctopus < 500 ? 500 : 1700;
+      const ptfssProgressVal = Math.min(ptfssProgressMax, eligibleOctopus);
+      const ptfssHint = eligibleOctopus < 500
+        ? `距離 $500 交通補貼門檻尚差 ${formatMoney(500 - eligibleOctopus)}（集中同一張八達通拍卡更易達標）`
+        : `已超出 $500 門檻 ${formatMoney(eligibleOctopus - 500)}，按 1/3 計算預計下月 16 日起可領回 ${formatMoney(ptfssSubsidy)}`;
+
       const cloudBtnLabel = state.cloudUser
-        ? `雲端已連結 (${escapeHtml(state.cloudUser.email || 'Google')}) · 點擊登出`
-        : '連結 Google 雲端即時同步';
+        ? `☁️ 雲端已連結 (${escapeHtml(state.cloudUser.email || 'Google')}) · 點擊登出`
+        : '☁️ 連結 Google 雲端即時同步';
+
+      const surplusColor = projectedSurplus >= state.budget.savingsTarget
+        ? 'var(--green)'
+        : (projectedSurplus >= 1000 ? 'var(--orange)' : 'var(--danger)');
+
+      // Smart Run-Rate Pace & Insights + Special Reserve Jar
+      const nowObj = new Date();
+      const isCurrentStatsMonth = state.statsYear === nowObj.getFullYear() && state.statsMonth === (nowObj.getMonth() + 1);
+      const daysInViewedMonth = getDaysInMonth(state.statsYear, state.statsMonth);
+      const daysElapsed = isCurrentStatsMonth ? Math.max(1, nowObj.getDate()) : daysInViewedMonth;
+      const runRateRegular = Math.round((regularSum / daysElapsed) * daysInViewedMonth);
+      const runRateSurplus = Math.round(state.budget.monthlyIncome - runRateRegular - specialSum + ptfssSubsidy);
+
+      const distinctMonthsCount = Math.max(1, new Set(state.txs.filter(t => !t.isTransfer).map(t => t.date.slice(0, 7))).size);
+      const cumulativeSpecialSpent = state.txs.filter(t => !t.isTransfer && t.excludeFromBudget).reduce((s, t) => s + t.amount, 0);
+      const reserveJarBalance = Math.round((state.budget.specialReserve * distinctMonthsCount) - cumulativeSpecialSpent);
+
+      const insightItems = [];
+      if (isCurrentStatsMonth && regularSum > 0) {
+        const paceStatus = runRateSurplus >= state.budget.savingsTarget
+          ? `達標（目標存 ${formatMoney(state.budget.savingsTarget)}）`
+          : `較目標少 ${formatMoney(state.budget.savingsTarget - runRateSurplus)}`;
+        insightItems.push(`📈 照首 ${daysElapsed} 日消費速度推算，月底常態支出約 <strong>${formatMoney(runRateRegular)}</strong>，預計結餘 <strong>${formatMoney(runRateSurplus)}</strong>（${paceStatus}）。`);
+      }
+      if (ranks.length > 0) {
+        const [topName, topInfo] = ranks[0];
+        const topPct = scopedTotal > 0 ? Math.round((topInfo.sum / scopedTotal) * 100) : 0;
+        insightItems.push(`🔥 本月最大消費商戶為 <strong>${escapeHtml(topName)}</strong>（${topInfo.count} 次共 ${formatMoney(topInfo.sum)}，佔 ${topPct}%）。`);
+      }
+      const unnotedOtherCount = rawMonthTxs.filter(t => (t.merchant === 'Other' || t.merchant === '雜項') && !t.note.trim()).length;
+      if (unnotedOtherCount > 0) {
+        insightItems.push(`📝 本月有 <strong>${unnotedOtherCount} 筆</strong>未填備註的「Other／雜項」，回首頁點「待補註」可快速整理。`);
+      }
+      if (state.budget.specialReserve > 0) {
+        const jarColor = reserveJarBalance >= 0 ? 'var(--green)' : 'var(--orange)';
+        insightItems.push(`🎯 大額專款儲蓄罐：累計撥備 ${formatMoney(state.budget.specialReserve * distinctMonthsCount)}（${distinctMonthsCount} 個月），已動用 ${formatMoney(cumulativeSpecialSpent)}，淨結餘 <strong style="color:${jarColor};">${formatMoney(reserveJarBalance)}</strong>。`);
+      }
+
+      const pendingRecurringCount = loadRecurringTemplates().filter(r => !isRecurringLoggedInMonth(r, getTodayStr(0).slice(0, 7))).length;
+      const recBtnText = pendingRecurringCount > 0
+        ? `🔁 每月固定開支範本（本月 ${pendingRecurringCount} 筆待入帳）`
+        : '🔁 每月固定開支範本（本月已全數入帳）';
 
       container.innerHTML = `
+        <div class="scope-bar">
+          <div class="filter-chips">
+            <button type="button" class="chip-btn ${state.statsScope === 'all' ? 'active' : ''}" data-scope="all">全部支出 ${formatMoney(grossExpenseSum)}</button>
+            <button type="button" class="chip-btn ${state.statsScope === 'regular' ? 'active' : ''}" data-scope="regular">只看常態 ${formatMoney(regularSum)}</button>
+          </div>
+          ${transferSum > 0 ? `<span class="mini-tag transfer">另增值轉帳 ${formatMoney(transferSum)}</span>` : ''}
+        </div>
+
+        <div class="glass-card stat-card">
+          <div class="stat-card-title">
+            <span>💰 月度儲蓄與預算結算</span>
+            <span class="stat-card-sub">零用 ${formatMoney(state.budget.monthlyIncome)}</span>
+          </div>
+          <div class="budget-overview-grid">
+            <div class="budget-metric-box">
+              <div class="m-label">常態已花 / 上限</div>
+              <div class="m-val">${formatMoney(Math.round(regularSum))} <span style="font-size:11px;color:var(--text-secondary);">/ ${formatMoney(spendableCap)}</span></div>
+            </div>
+            <div class="budget-metric-box">
+              <div class="m-label">大額專款動用</div>
+              <div class="m-val" style="color:${specialSum > 0 ? '#ff6482' : 'var(--text-secondary)'};">${formatMoney(Math.round(specialSum))}</div>
+            </div>
+            <div class="budget-metric-box">
+              <div class="m-label">帳面空餘(連交津)</div>
+              <div class="m-val" style="color:${surplusColor};">${formatMoney(Math.round(projectedSurplus))}</div>
+            </div>
+          </div>
+          ${insightItems.length ? `<div class="insight-list">${insightItems.map(line => `<div class="insight-item">${line}</div>`).join('')}</div>` : ''}
+        </div>
+
         <div class="glass-card stat-card">
           <div class="stat-card-title">
             <span>分類支出佔比</span>
-            <span style="color:var(--teal);">總計 ${formatMoney(total)}</span>
+            <span style="color:var(--teal);">總計 ${formatMoney(scopedTotal)}</span>
           </div>
           ${catHtml}
         </div>
 
         <div class="glass-card stat-card">
-          <div class="stat-card-title">商戶消費排行榜</div>
+          <div class="stat-card-title">
+            <span>🚇 政府交通補貼 (PTFSS) 試算</span>
+            <span style="color:var(--green);">+${formatMoney(ptfssSubsidy)}</span>
+          </div>
+          <div class="ptfss-grid">
+            <div class="budget-metric-box">
+              <div class="m-label">八達通合資格車費</div>
+              <div class="m-val">${formatMoney(eligibleOctopus)}</div>
+            </div>
+            <div class="budget-metric-box">
+              <div class="m-label">預計可領補貼</div>
+              <div class="m-val" style="color:var(--green);">+${formatMoney(ptfssSubsidy)}</div>
+            </div>
+            <div class="budget-metric-box">
+              <div class="m-label">實質淨車費</div>
+              <div class="m-val" style="color:var(--teal);">${formatMoney(netTransport)}</div>
+            </div>
+          </div>
+          <progress class="custom-progress" value="${ptfssProgressVal}" max="${ptfssProgressMax}" style="--progress-bar-fill: ${eligibleOctopus >= 500 ? 'var(--green)' : 'var(--accent)'};" aria-label="交通補貼門檻進度"></progress>
+          <div class="ptfss-note">${escapeHtml(ptfssHint)}</div>
+        </div>
+
+        <div class="glass-card stat-card">
+          <div class="stat-card-title">
+            <span>📊 近 6 個月開支趨勢</span>
+            <span class="stat-card-sub">點擊月份可切換</span>
+          </div>
+          <div class="trend-chart-wrap">
+            ${spendableCap > 0 ? `<div class="trend-cap-line" style="bottom:${capBottomPx}px;"><span class="trend-cap-tag">日常上限 ${formatMoney(spendableCap)}</span></div>` : ''}
+            <div class="trend-cols">${trendColsHtml}</div>
+          </div>
+        </div>
+
+        <div class="glass-card stat-card">
+          <div class="stat-card-title">
+            <span>商戶消費排行榜</span>
+            <span class="stat-card-sub">點擊查看明細／編輯</span>
+          </div>
           ${rankHtml}
         </div>
 
@@ -1927,14 +3807,17 @@
         </div>
 
         <div class="action-buttons">
-          <button class="btn-cloud" onclick="handleCloudAction()">${cloudBtnLabel}</button>
-          <button class="btn-export" onclick="exportCSV()">匯出全部紀錄 CSV 備份</button>
-          <button class="btn-clear" onclick="clearAllData()">清空所有紀錄</button>
+          <button type="button" class="btn-primary-soft" data-stats-action="budget">⚙️ 設定每月零用與儲蓄目標</button>
+          <button type="button" class="btn-primary-soft" data-stats-action="recurring">${recBtnText}</button>
+          <button type="button" class="btn-purple-soft" data-stats-action="import">📥 批次匯入（八達通文字／CSV）& iOS 捷徑</button>
+          <button type="button" class="btn-primary-soft" data-stats-action="export">📤 匯出全部紀錄 CSV 備份</button>
+          <button type="button" class="btn-cloud" data-stats-action="cloud">${cloudBtnLabel}</button>
+          <button type="button" class="btn-clear" data-stats-action="clear">清空所有紀錄</button>
         </div>
       `;
     } else {
       const dailyMap = {};
-      monthTxs.forEach(t => {
+      scopedTxs.forEach(t => {
         if (!dailyMap[t.date]) dailyMap[t.date] = [];
         dailyMap[t.date].push(t);
       });
@@ -1943,51 +3826,247 @@
       if (dates.length === 0) {
         container.innerHTML = `<div class="empty-state">本月暫無每日支出紀錄</div>`;
       } else {
-        container.innerHTML = dates.map(d => {
+        container.innerHTML = dates.map((d, idx) => {
           const items = dailyMap[d];
           const daySum = items.reduce((s, t) => s + t.amount, 0);
           const subHtml = items.map(t => {
             const cat = CATEGORIES.find(c => c.id === t.categoryId) || CATEGORIES[4];
+            const tag = t.excludeFromBudget ? ' 🎯' : '';
             return `
-              <div class="daily-sub-row">
-                <span>${cat.emoji} ${escapeHtml(t.merchant)} ${t.note ? `(${escapeHtml(t.note)})` : ''}</span>
-                <span style="font-variant-numeric:tabular-nums;">${formatMoney(t.amount)}</span>
+              <div class="daily-sub-row" data-edit-tx="${escapeHtml(t.id)}">
+                <span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${cat.emoji} ${escapeHtml(t.merchant)}${tag} ${t.note ? `<span style="color:var(--text-secondary);">(${escapeHtml(t.note)})</span>` : ''}</span>
+                <span style="font-variant-numeric:tabular-nums;flex-shrink:0;">${formatMoney(t.amount)} ✎</span>
               </div>
             `;
           }).join('');
 
           return `
-            <div class="glass-card daily-card" onclick="this.classList.toggle('expanded')">
-              <div class="daily-header">
+            <details class="glass-card daily-card" ${idx < 3 ? 'open' : ''}>
+              <summary class="daily-summary">
                 <div>
                   <span class="daily-date">${escapeHtml(d)}</span>
                   <span class="daily-count">${items.length} 筆 ▾</span>
                 </div>
                 <div class="daily-total">${formatMoney(daySum)}</div>
-              </div>
+              </summary>
               <div class="daily-items">${subHtml}</div>
-            </div>
+            </details>
           `;
         }).join('');
       }
     }
   }
 
-  window.exportCSV = function() {
-    if (state.txs.length === 0) {
-      alert('目前沒有任何紀錄可匯出');
+  // Event Delegation for Stats Content
+  document.getElementById('stats-content').addEventListener('click', (e) => {
+    const scopeBtn = e.target.closest('[data-scope]');
+    if (scopeBtn) {
+      state.statsScope = scopeBtn.dataset.scope;
+      renderStats();
       return;
     }
-    const headers = ['日期', '分類', '商戶/公司', '金額(HKD)', '支付方式', '備註'];
-    const rows = state.txs.map(t => {
+
+    const jumpBtn = e.target.closest('[data-jump-year]');
+    if (jumpBtn) {
+      state.statsYear = Number(jumpBtn.dataset.jumpYear);
+      state.statsMonth = Number(jumpBtn.dataset.jumpMonth);
+      renderStats();
+      return;
+    }
+
+    const drillEl = e.target.closest('[data-drill-type]');
+    if (drillEl) {
+      openDrilldown({
+        type: drillEl.dataset.drillType,
+        value: drillEl.dataset.drillVal,
+        label: drillEl.dataset.drillLabel
+      });
+      return;
+    }
+
+    const editRow = e.target.closest('[data-edit-tx]');
+    if (editRow) {
+      openEditSheet(editRow.dataset.editTx);
+      return;
+    }
+
+    const actionBtn = e.target.closest('[data-stats-action]');
+    if (actionBtn) {
+      const act = actionBtn.dataset.statsAction;
+      if (act === 'budget') openBudgetSettings();
+      else if (act === 'recurring') openRecurringDialog();
+      else if (act === 'import') openImportDialog();
+      else if (act === 'export') exportCSV();
+      else if (act === 'cloud' && window.handleCloudAction) window.handleCloudAction();
+      else if (act === 'clear') clearAllData();
+    }
+  });
+
+  // Recurring Fixed Monthly Expenses (local templates -> synced transactions)
+  function loadRecurringTemplates() {
+    try {
+      const parsed = JSON.parse(localStorage.getItem(STORAGE_KEYS.RECURRING) || 'null');
+      if (Array.isArray(parsed)) return parsed;
+    } catch (_) {}
+    return [
+      { id: 'rec_phone', categoryId: 'other', merchant: '電話月費', amount: 88, payment: '銀行卡 / Apple Pay', note: '固定月費' },
+      { id: 'rec_sub', categoryId: 'entertainment', merchant: '串流／雲端訂閱', amount: 38, payment: '銀行卡 / Apple Pay', note: '固定月費' }
+    ];
+  }
+
+  function saveRecurringTemplates(list) {
+    localStorage.setItem(STORAGE_KEYS.RECURRING, JSON.stringify(list));
+  }
+
+  function isRecurringLoggedInMonth(rec, ym) {
+    return state.txs.some(t =>
+      t.date.startsWith(ym) &&
+      t.merchant === rec.merchant &&
+      Math.abs(t.amount - Number(rec.amount)) < 0.01
+    );
+  }
+
+  function renderRecurringList() {
+    const list = loadRecurringTemplates();
+    const ym = getTodayStr(0).slice(0, 7);
+    const container = document.getElementById('recurring-list');
+    if (!container) return;
+
+    if (list.length === 0) {
+      container.innerHTML = `<div class="empty-state" style="padding:18px;">暫無固定開支範本，可在下方新增</div>`;
+      return;
+    }
+
+    const frag = document.createDocumentFragment();
+    for (const rec of list) {
+      const logged = isRecurringLoggedInMonth(rec, ym);
+      const cat = CATEGORIES.find(c => c.id === rec.categoryId) || CATEGORIES[4];
+
+      const row = document.createElement('div');
+      row.className = 'recurring-row';
+
+      const info = document.createElement('div');
+      info.className = 'recurring-info';
+      info.innerHTML = `<div class="r-name">${cat.emoji} ${escapeHtml(rec.merchant)} · <strong>${formatMoney(rec.amount)}</strong></div>` +
+        `<div class="r-meta">${escapeHtml(rec.payment)} · ${logged ? '<span style="color:var(--green);">本月已入帳</span>' : '<span style="color:var(--orange);">本月未入帳</span>'}</div>`;
+
+      const actions = document.createElement('div');
+      actions.className = 'recurring-actions';
+
+      const logBtn = document.createElement('button');
+      logBtn.type = 'button';
+      logBtn.className = logged ? 'sheet-action-btn' : 'quick-amt-pill';
+      logBtn.textContent = logged ? '再記一筆' : '入帳';
+      logBtn.addEventListener('click', () => {
+        upsertTransactionsLocalAndCloud([{
+          id: String(Date.now()),
+          categoryId: rec.categoryId,
+          merchant: rec.merchant,
+          amount: Number(rec.amount),
+          payment: rec.payment,
+          date: getTodayStr(0),
+          note: rec.note || '固定月費',
+          excludeFromBudget: false,
+          isTransfer: false
+        }]);
+        renderRecurringList();
+        showToast(`✅ 已入帳：${rec.merchant} ${formatMoney(rec.amount)}`);
+      });
+
+      const delBtn = document.createElement('button');
+      delBtn.type = 'button';
+      delBtn.className = 'tx-del';
+      delBtn.setAttribute('aria-label', `刪除範本 ${rec.merchant}`);
+      delBtn.textContent = '✕';
+      delBtn.addEventListener('click', () => {
+        saveRecurringTemplates(list.filter(item => item.id !== rec.id));
+        renderRecurringList();
+        if (state.activePage === 'stats') renderStats();
+      });
+
+      actions.append(logBtn, delBtn);
+      row.append(info, actions);
+      frag.append(row);
+    }
+    container.replaceChildren(frag);
+  }
+
+  function openRecurringDialog() {
+    renderRecurringList();
+    openDialogModal('recurring-dialog');
+  }
+
+  document.getElementById('add-rec-btn').addEventListener('click', () => {
+    const merchant = document.getElementById('rec-merchant').value.trim().slice(0, 40);
+    const amount = Math.round(Number(document.getElementById('rec-amount').value) * 100) / 100;
+    const categoryId = document.getElementById('rec-cat').value;
+    const payment = document.getElementById('rec-pay').value;
+    if (!merchant || !(amount > 0 && amount <= 10000000)) {
+      showToast('請輸入有效的項目名稱及金額');
+      return;
+    }
+    const list = loadRecurringTemplates();
+    list.push({
+      id: `rec_${Date.now()}`,
+      categoryId: VALID_CATEGORY_IDS.has(categoryId) ? categoryId : 'other',
+      merchant,
+      amount,
+      payment: PAYMENT_METHODS.includes(payment) ? payment : PAYMENT_METHODS[3],
+      note: '固定月費'
+    });
+    saveRecurringTemplates(list);
+    document.getElementById('rec-merchant').value = '';
+    document.getElementById('rec-amount').value = '';
+    renderRecurringList();
+    if (state.activePage === 'stats') renderStats();
+    showToast('✅ 已新增每月固定開支範本');
+  });
+
+  document.getElementById('log-all-rec-btn').addEventListener('click', () => {
+    const list = loadRecurringTemplates();
+    const ym = getTodayStr(0).slice(0, 7);
+    const pending = list.filter(rec => !isRecurringLoggedInMonth(rec, ym));
+    if (pending.length === 0) {
+      showToast('本月全部固定開支已入帳');
+      return;
+    }
+    const baseTs = Date.now();
+    const toAdd = pending.map((rec, i) => ({
+      id: `${baseTs}${String(i).padStart(2, '0')}`,
+      categoryId: rec.categoryId,
+      merchant: rec.merchant,
+      amount: Number(rec.amount),
+      payment: rec.payment,
+      date: getTodayStr(0),
+      note: rec.note || '固定月費',
+      excludeFromBudget: false,
+      isTransfer: false
+    }));
+    upsertTransactionsLocalAndCloud(toAdd);
+    renderRecurringList();
+    showToast(`✅ 已一鍵入帳 ${toAdd.length} 筆本月固定開支`);
+  });
+
+  // CSV Export & Import + Octopus Text Batch Parser + iOS Shortcut URL
+  function exportCSV() {
+    if (state.txs.length === 0) {
+      showToast('目前沒有任何紀錄可匯出');
+      return;
+    }
+    const headers = ['日期', '分類', '商戶/公司', '金額(HKD)', '支付方式', '備註', '大額專款', '轉帳不計支', 'ID'];
+    const sorted = state.txs.toSorted((a, b) => b.date.localeCompare(a.date) || Number(b.id) - Number(a.id));
+    const rows = sorted.map(t => {
       const cat = CATEGORIES.find(c => c.id === t.categoryId)?.name || '其他';
       return [
         t.date,
         cat,
         `"${t.merchant.replace(/"/g, '""')}"`,
         t.amount,
-        `"${t.payment}"`,
-        `"${(t.note || '').replace(/"/g, '""')}"`
+        `"${t.payment.replace(/"/g, '""')}"`,
+        `"${(t.note || '').replace(/"/g, '""')}"`,
+        t.excludeFromBudget ? '1' : '0',
+        t.isTransfer ? '1' : '0',
+        `"${t.id.replace(/"/g, '""')}"`
       ].join(',');
     });
 
@@ -1999,10 +4078,317 @@
     a.download = `極速記賬備份_${getTodayStr(0)}.csv`;
     a.click();
     URL.revokeObjectURL(url);
-  };
+  }
 
-  window.clearAllData = function() {
-    if (confirm('確定清空所有消費紀錄？（自訂商戶清單將會保留）')) {
+  function inferMerchantAndCategory(rawText) {
+    const cleaned = rawText.trim().replace(/^[-·•\s]+|[-·•\s]+$/g, '');
+    const lower = cleaned.toLowerCase();
+
+    // Alias mapping for common Hong Kong Octopus / transit names
+    if (lower.includes('港鐵') || lower === 'mtr') return { merchant: '港鐵 MTR', categoryId: 'transport' };
+    if (lower.includes('九巴') || lower.includes('城巴') || lower.includes('龍運') || lower === 'kmb') return { merchant: '九巴／城巴', categoryId: 'transport' };
+    if (lower.includes('小巴')) return { merchant: '小巴', categoryId: 'transport' };
+    if (lower.includes('的士') || lower.includes('uber')) return { merchant: '的士／Uber', categoryId: 'transport' };
+    if (lower.includes('增值')) return { merchant: '八達通增值', categoryId: 'transport' };
+    if (lower.includes('7-eleven') || lower.includes('7-11') || lower === '711') return { merchant: '7-Eleven', categoryId: 'food' };
+    if (lower.includes('circle k') || lower.includes('ok便利')) return { merchant: 'Circle K', categoryId: 'food' };
+    if (lower.includes('麥當勞') || lower.includes('mcd')) return { merchant: '麥當勞', categoryId: 'food' };
+    if (lower.includes('壽司郎')) return { merchant: '壽司郎', categoryId: 'food' };
+
+    // Match against user's configured merchants
+    for (const cat of CATEGORIES) {
+      const list = state.merchants[cat.id] || [];
+      for (const m of list) {
+        if (m.toLowerCase() === lower) {
+          return { merchant: m, categoryId: cat.id };
+        }
+      }
+    }
+
+    // Match against historical transactions
+    const hist = state.txs.find(t => t.merchant.toLowerCase() === lower);
+    if (hist) return { merchant: hist.merchant, categoryId: hist.categoryId };
+
+    // Keyword heuristics
+    if (/(巴士|鐵|車|船|渡輪|電車)/.test(cleaned)) return { merchant: cleaned.slice(0, 40) || '交通', categoryId: 'transport' };
+    if (/(戲院|電影|steam|遊戲|netflix|spotify)/i.test(cleaned)) return { merchant: cleaned.slice(0, 40) || '娛樂', categoryId: 'entertainment' };
+    if (/(uniqlo|muji|donki|apple|淘寶|網購|超市|惠康|百佳)/i.test(cleaned)) return { merchant: cleaned.slice(0, 40) || '購物', categoryId: 'shopping' };
+    if (/(餐|飯|麵|茶|壽司|咖啡|放題|燒肉|譚仔|吉野家|食|飲|canteen)/i.test(cleaned)) return { merchant: cleaned.slice(0, 40) || '飲食', categoryId: 'food' };
+
+    return { merchant: cleaned.slice(0, 40) || 'Other', categoryId: 'food' };
+  }
+
+  function isLikelyDuplicate(candidate) {
+    return state.txs.some(t =>
+      t.date === candidate.date &&
+      t.merchant === candidate.merchant &&
+      Math.abs(t.amount - candidate.amount) < 0.005
+    );
+  }
+
+  function parsePastedTransactions(rawText, fallbackDate) {
+    const lines = String(rawText || '').split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+    const curYear = new Date().getFullYear();
+    let activeDate = /^\d{4}-\d{2}-\d{2}$/.test(fallbackDate) ? fallbackDate : getTodayStr(0);
+    const parsed = [];
+    const baseTs = Date.now();
+
+    for (let i = 0; i < lines.length; i++) {
+      let line = lines[i];
+
+      // Standalone date header line (e.g. "2026-12-29" or "2026年12月29日" or "12月29日")
+      const fullDateOnly = line.match(/^(\d{4})[-/年](\d{1,2})[-/月](\d{1,2})日?$/);
+      if (fullDateOnly) {
+        activeDate = `${fullDateOnly[1]}-${fullDateOnly[2].padStart(2, '0')}-${fullDateOnly[3].padStart(2, '0')}`;
+        continue;
+      }
+      const shortDateOnly = line.match(/^(\d{1,2})[-/月](\d{1,2})日?$/);
+      if (shortDateOnly) {
+        activeDate = `${curYear}-${shortDateOnly[1].padStart(2, '0')}-${shortDateOnly[2].padStart(2, '0')}`;
+        continue;
+      }
+
+      // Inline leading date
+      let rowDate = activeDate;
+      const leadFull = line.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})\s+(.+)$/);
+      if (leadFull) {
+        rowDate = `${leadFull[1]}-${leadFull[2].padStart(2, '0')}-${leadFull[3].padStart(2, '0')}`;
+        line = leadFull[4].trim();
+      } else {
+        const leadShort = line.match(/^(\d{1,2})[-/](\d{1,2})\s+(.+)$/);
+        if (leadShort) {
+          rowDate = `${curYear}-${leadShort[1].padStart(2, '0')}-${leadShort[2].padStart(2, '0')}`;
+          line = leadShort[3].trim();
+        }
+      }
+
+      // Find amount token (e.g., -HK$3.2, $16.5, 52)
+      const amtMatch = line.match(/(?:[-+]?\s*(?:HK\$|\$)\s*(\d+(?:\.\d{1,2})?))|(?:(?:^|\s)[-+]?(\d+(?:\.\d{1,2})?)(?=\s|$))/i);
+      if (!amtMatch) continue;
+
+      const amtVal = parseFloat(amtMatch[1] ?? amtMatch[2]);
+      if (!(amtVal > 0 && amtVal <= 100000000)) continue;
+
+      const beforeAmt = line.slice(0, amtMatch.index).trim();
+      const afterAmt = line.slice(amtMatch.index + amtMatch[0].length).trim();
+      const merchantRaw = beforeAmt || afterAmt || 'Other';
+      const noteRaw = beforeAmt && afterAmt ? afterAmt : '';
+
+      const { merchant, categoryId } = inferMerchantAndCategory(merchantRaw);
+      const isTransfer = isAutoTransferMerchant(merchant);
+      const tx = {
+        id: `${baseTs}${String(i).padStart(3, '0')}`,
+        date: rowDate,
+        categoryId,
+        merchant,
+        amount: Math.round(amtVal * 100) / 100,
+        payment: '八達通',
+        note: noteRaw.slice(0, 80),
+        excludeFromBudget: false,
+        isTransfer
+      };
+      parsed.push({ tx, duplicate: isLikelyDuplicate(tx) });
+    }
+    return parsed;
+  }
+
+  function parseCsvRows(text) {
+    const clean = String(text || '').replace(/^\uFEFF/, '');
+    const rows = [];
+    let row = [];
+    let cur = '';
+    let inQuotes = false;
+
+    for (let i = 0; i < clean.length; i++) {
+      const ch = clean[i];
+      if (inQuotes) {
+        if (ch === '"' && clean[i + 1] === '"') {
+          cur += '"';
+          i++;
+        } else if (ch === '"') {
+          inQuotes = false;
+        } else {
+          cur += ch;
+        }
+      } else {
+        if (ch === '"') {
+          inQuotes = true;
+        } else if (ch === ',') {
+          row.push(cur);
+          cur = '';
+        } else if (ch === '\n' || ch === '\r') {
+          if (ch === '\r' && clean[i + 1] === '\n') i++;
+          row.push(cur);
+          if (row.some(cell => cell.trim() !== '')) rows.push(row);
+          row = [];
+          cur = '';
+        } else {
+          cur += ch;
+        }
+      }
+    }
+    if (cur.length > 0 || row.length > 0) {
+      row.push(cur);
+      if (row.some(cell => cell.trim() !== '')) rows.push(row);
+    }
+    return rows;
+  }
+
+  function openImportDialog() {
+    document.getElementById('paste-default-date').value = getTodayStr(0);
+    document.getElementById('paste-tx-textarea').value = '';
+    state.parsedPasteBatch = [];
+    state.parsedCsvBatch = [];
+    document.getElementById('paste-preview-box').textContent = '輸入文字後會即時預覽解析結果與重複檢查';
+    document.getElementById('csv-file-input').value = '';
+    document.getElementById('csv-preview-box').textContent = '支援舊版 6 欄及新版 9 欄 CSV，會自動略過重複紀錄。';
+    updateShortcutPreviewUrl();
+    openDialogModal('import-dialog');
+  }
+
+  document.getElementById('import-tabs').addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-itab]');
+    if (!btn) return;
+    const tab = btn.dataset.itab;
+    document.querySelectorAll('#import-tabs .import-tab-btn').forEach(b => b.classList.toggle('active', b.dataset.itab === tab));
+    ['paste', 'csv', 'shortcut'].forEach(k => {
+      document.getElementById(`ipanel-${k}`).classList.toggle('active', k === tab);
+    });
+  });
+
+  function refreshPastePreview() {
+    const text = document.getElementById('paste-tx-textarea').value;
+    const defDate = document.getElementById('paste-default-date').value || getTodayStr(0);
+    const items = parsePastedTransactions(text, defDate);
+    state.parsedPasteBatch = items;
+
+    const box = document.getElementById('paste-preview-box');
+    if (items.length === 0) {
+      box.textContent = text.trim() ? '未能識別有效金額行（格式如：港鐵 3.2 或 2026-12-29 九巴 9.3）' : '輸入文字後會即時預覽解析結果與重複檢查';
+      return;
+    }
+    const fresh = items.filter(x => !x.duplicate);
+    const dupCount = items.length - fresh.length;
+    const linesHtml = items.slice(0, 12).map(({ tx, duplicate }) => {
+      const cat = CATEGORIES.find(c => c.id === tx.categoryId)?.emoji || '📦';
+      const dupTag = duplicate ? '<span style="color:var(--orange);">[疑似重複將略過]</span> ' : '';
+      return `<div>${dupTag}${escapeHtml(tx.date.slice(5))} ${cat} ${escapeHtml(tx.merchant)} <strong>${formatMoney(tx.amount)}</strong> ${tx.note ? `(${escapeHtml(tx.note)})` : ''}</div>`;
+    }).join('');
+    box.innerHTML = `<div style="margin-bottom:4px;font-weight:700;color:var(--green);">識別 ${items.length} 筆（可匯入新紀錄 ${fresh.length} 筆${dupCount ? `，略過重複 ${dupCount} 筆` : ''}）：</div>${linesHtml}`;
+  }
+
+  document.getElementById('paste-tx-textarea').addEventListener('input', refreshPastePreview);
+  document.getElementById('paste-default-date').addEventListener('change', refreshPastePreview);
+
+  document.getElementById('confirm-paste-import-btn').addEventListener('click', () => {
+    const fresh = state.parsedPasteBatch.filter(x => !x.duplicate).map(x => x.tx);
+    if (fresh.length === 0) {
+      showToast('沒有可匯入的新紀錄');
+      return;
+    }
+    const count = upsertTransactionsLocalAndCloud(fresh);
+    closeDialogModal('import-dialog');
+    showToast(`✅ 已批次匯入 ${count} 筆紀錄`);
+  });
+
+  document.getElementById('csv-file-input').addEventListener('change', async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const text = await file.text();
+    const rows = parseCsvRows(text);
+    const box = document.getElementById('csv-preview-box');
+    if (rows.length < 2) {
+      state.parsedCsvBatch = [];
+      box.textContent = 'CSV 檔案內沒有紀錄資料';
+      return;
+    }
+
+    const existingIds = new Set(state.txs.map(t => t.id));
+    const baseTs = Date.now();
+    const toImport = [];
+    let skipped = 0;
+
+    for (let i = 1; i < rows.length; i++) {
+      const r = rows[i];
+      if (r.length < 4) continue;
+      const date = (r[0] || '').trim();
+      const catId = CATEGORY_NAME_TO_ID[(r[1] || '').trim()] || (VALID_CATEGORY_IDS.has(r[1]) ? r[1] : 'other');
+      const merchant = (r[2] || '雜項').trim();
+      const amount = parseFloat(r[3]);
+      const payment = (r[4] || '八達通').trim();
+      const note = (r[5] || '').trim();
+      const excludeFromBudget = r[6] === '1' || r[6] === 'true';
+      const isTransfer = r[7] === '1' || r[7] === 'true';
+      const explicitId = (r[8] || '').trim();
+
+      const tx = normalizeTx({
+        id: explicitId || `csv_${baseTs}_${i}`,
+        date,
+        categoryId: catId,
+        merchant,
+        amount,
+        payment,
+        note,
+        excludeFromBudget,
+        isTransfer
+      });
+      if (!tx) continue;
+
+      const dupById = explicitId && existingIds.has(explicitId);
+      const dupByContent = !explicitId && state.txs.some(
+        t => t.date === tx.date && t.merchant === tx.merchant && Math.abs(t.amount - tx.amount) < 0.005 && t.note === tx.note
+      );
+      if (dupById || dupByContent) {
+        skipped++;
+      } else {
+        existingIds.add(tx.id);
+        toImport.push(tx);
+      }
+    }
+
+    state.parsedCsvBatch = toImport;
+    box.innerHTML = `讀取完成：共 <strong>${toImport.length}</strong> 筆新紀錄可還原（已自動略過 ${skipped} 筆重複紀錄）。`;
+  });
+
+  document.getElementById('confirm-csv-import-btn').addEventListener('click', () => {
+    if (state.parsedCsvBatch.length === 0) {
+      showToast('請先選擇含新紀錄的 CSV 檔案');
+      return;
+    }
+    const count = upsertTransactionsLocalAndCloud(state.parsedCsvBatch);
+    closeDialogModal('import-dialog');
+    showToast(`✅ 已從 CSV 還原 ${count} 筆紀錄`);
+  });
+
+  function updateShortcutPreviewUrl() {
+    const base = window.location.origin + window.location.pathname;
+    const cat = document.getElementById('sc-cat').value;
+    const merchant = document.getElementById('sc-merchant').value.trim() || '港鐵 MTR';
+    const amt = document.getElementById('sc-amount').value.trim();
+    const qs = new URLSearchParams({ quick: '1', cat, merchant, pay: '八達通' });
+    if (amt && Number(amt) > 0) {
+      qs.set('amount', amt);
+      qs.set('autosave', '1');
+    }
+    document.getElementById('sc-url-preview').textContent = `${base}?${qs.toString()}`;
+  }
+
+  ['sc-cat', 'sc-merchant', 'sc-amount'].forEach(id => {
+    document.getElementById(id).addEventListener('input', updateShortcutPreviewUrl);
+  });
+
+  document.getElementById('copy-sc-url-btn').addEventListener('click', async () => {
+    const urlText = document.getElementById('sc-url-preview').textContent;
+    try {
+      await navigator.clipboard.writeText(urlText);
+      showToast('📋 已複製 iOS 捷徑入數網址');
+    } catch (_) {
+      showToast('請長按上方網址框複製');
+    }
+  });
+
+  function clearAllData() {
+    if (confirm('確定清空所有消費紀錄？（自訂商戶及預算設定將會保留）')) {
       const idsToDelete = state.txs.map(t => t.id);
       state.txs = [];
       state.pendingOps.upserts = {};
@@ -2011,14 +4397,56 @@
       renderHome();
       if (state.activePage === 'stats') renderStats();
       if (window.cloudSyncClearAll) window.cloudSyncClearAll(idsToDelete);
+      showToast('已清空消費紀錄');
     }
-  };
+  }
+
+  // Handle URL Quick-Entry (?quick=1&cat=transport&merchant=港鐵%20MTR&amount=3.2&autosave=1)
+  function handleUrlQuickEntry() {
+    const url = new URL(window.location.href);
+    if (url.searchParams.get('quick') !== '1') return;
+
+    const catId = url.searchParams.get('cat') || 'transport';
+    const merchant = (url.searchParams.get('merchant') || '港鐵 MTR').trim().slice(0, 60);
+    const payParam = url.searchParams.get('pay') || state.lastPay;
+    const pay = PAYMENT_METHODS.includes(payParam) ? payParam : state.lastPay;
+    const note = (url.searchParams.get('note') || '').trim().slice(0, 80);
+    const amt = parseFloat(url.searchParams.get('amount') || '0');
+    const autosave = url.searchParams.get('autosave') === '1';
+
+    // Clean URL immediately so reloads never re-trigger
+    url.search = '';
+    window.history.replaceState({}, '', url.toString());
+
+    if (autosave && amt > 0 && amt <= 100000000) {
+      const isTransfer = isAutoTransferMerchant(merchant);
+      const tx = {
+        id: String(Date.now()),
+        categoryId: VALID_CATEGORY_IDS.has(catId) ? catId : 'other',
+        merchant,
+        amount: Math.round(amt * 100) / 100,
+        payment: pay,
+        date: getTodayStr(0),
+        note,
+        excludeFromBudget: false,
+        isTransfer
+      };
+      upsertTransactionsLocalAndCloud([tx]);
+      setTimeout(() => showToast(`⚡ 捷徑已自動記賬：${tx.merchant} ${formatMoney(tx.amount)}`), 220);
+    } else {
+      openSheet(VALID_CATEGORY_IDS.has(catId) ? catId : 'other');
+      state.currentMerchant = merchant;
+      state.selectedPay = pay;
+      state.isTransfer = isAutoTransferMerchant(merchant);
+      if (amt > 0) state.amountStr = String(Math.round(amt * 100) / 100);
+      document.getElementById('note-input').value = note;
+      showLayer2();
+    }
+  }
 
   // Initial synchronous render (instant offline-ready launch)
   renderHome();
-  if (initialData.importedCount > 0) {
-    setTimeout(() => showToast(`✅ 已自動入妥 ${initialData.importedCount} 筆八達通紀錄`), 250);
-  }
+  handleUrlQuickEntry();
 
   // Firebase Auth + Cloud Firestore Real-time Sync Module (loaded non-blocking)
   (async function initFirebaseCloudSync() {
@@ -2096,7 +4524,6 @@
       db = fsMod.getFirestore(app, FIREBASE_CONFIG.firestoreDatabaseId);
       fns = { ...authMod, ...fsMod };
     } catch (sdkErr) {
-      // Device is offline or CDN unreachable; local mode continues seamlessly
       console.warn('Cloud Sync offline mode:', sdkErr);
       document.getElementById('sync-pill-btn').onclick = () => {
         showToast('目前處於離線模式，連線後即可啟用雲端同步');
@@ -2173,6 +4600,32 @@
       }
     };
 
+    window.cloudSyncBatchUpsertTxs = async (txList) => {
+      const user = auth.currentUser;
+      if (!user || !Array.isArray(txList) || txList.length === 0) return;
+      try {
+        const cleanArr = txList.map(normalizeTx).filter(Boolean);
+        for (let i = 0; i < cleanArr.length; i += 400) {
+          const batch = fns.writeBatch(db);
+          const chunk = cleanArr.slice(i, i + 400);
+          for (const clean of chunk) {
+            batch.set(fns.doc(db, 'transactions', makeDocId(user.uid, clean.id)), {
+              ...clean,
+              ownerId: user.uid,
+              updatedAt: fns.Timestamp.now()
+            });
+          }
+          await batch.commit();
+          for (const clean of chunk) {
+            delete state.pendingOps.upserts[clean.id];
+          }
+          savePendingOps(state.pendingOps);
+        }
+      } catch (err) {
+        handleFirestoreError(err, OperationType.WRITE, 'transactions');
+      }
+    };
+
     window.cloudSyncDeleteTx = async (txId) => {
       const user = auth.currentUser;
       if (!user) return;
@@ -2223,14 +4676,37 @@
       }
     };
 
+    window.cloudSyncSaveBudget = async () => {
+      const user = auth.currentUser;
+      if (!user) return;
+      const path = `budget_configs/${user.uid}`;
+      const cleanBudget = normalizeBudget(state.budget);
+      try {
+        await fns.setDoc(fns.doc(db, 'budget_configs', user.uid), {
+          ownerId: user.uid,
+          monthlyIncome: cleanBudget.monthlyIncome,
+          savingsTarget: cleanBudget.savingsTarget,
+          specialReserve: cleanBudget.specialReserve,
+          foodCap: cleanBudget.foodCap,
+          transportCap: cleanBudget.transportCap,
+          updatedAt: fns.Timestamp.now()
+        });
+        localStorage.removeItem(STORAGE_KEYS.BUDGET_DIRTY);
+      } catch (err) {
+        handleFirestoreError(err, OperationType.WRITE, path);
+      }
+    };
+
     let unsubTxs = null;
     let unsubInbox = null;
     let unsubMerchants = null;
+    let unsubBudget = null;
 
     function cleanupListeners() {
       if (unsubTxs) { unsubTxs(); unsubTxs = null; }
       if (unsubInbox) { unsubInbox(); unsubInbox = null; }
       if (unsubMerchants) { unsubMerchants(); unsubMerchants = null; }
+      if (unsubBudget) { unsubBudget(); unsubBudget = null; }
     }
 
     fns.onAuthStateChanged(auth, async (user) => {
@@ -2252,7 +4728,7 @@
       const migrationKey = `hk_quick_expense_cloud_migrated_${user.uid}`;
 
       try {
-        // 1. Flush any offline pending deletes/upserts & initial local history migration
+        // 1. Flush offline pending deletes/upserts & initial local history migration
         const isFirstMigration = localStorage.getItem(migrationKey) !== '1';
         const itemsToUpload = new Map();
 
@@ -2294,7 +4770,6 @@
 
         if (isFirstMigration) {
           localStorage.setItem(migrationKey, '1');
-          // Merge local custom merchants with any existing cloud merchant config
           const merchRef = fns.doc(db, 'merchant_configs', user.uid);
           const merchSnap = await fns.getDoc(merchRef);
           if (merchSnap.exists()) {
@@ -2306,6 +4781,17 @@
             saveState();
           }
           await window.cloudSyncSaveMerchants();
+        }
+
+        // Flush dirty local budget or initialize cloud budget_configs if absent
+        const budgetRef = fns.doc(db, 'budget_configs', user.uid);
+        if (localStorage.getItem(STORAGE_KEYS.BUDGET_DIRTY) === '1') {
+          await window.cloudSyncSaveBudget();
+        } else {
+          const budgetSnap = await fns.getDoc(budgetRef);
+          if (!budgetSnap.exists()) {
+            await window.cloudSyncSaveBudget();
+          }
         }
       } catch (migErr) {
         handleFirestoreError(migErr, OperationType.WRITE, 'transactions');
@@ -2324,7 +4810,6 @@
             const clean = normalizeTx(docSnap.data());
             if (clean) cloudMap.set(clean.id, clean);
           });
-          // Overlay any unconfirmed local offline edits
           for (const [id, tx] of Object.entries(state.pendingOps.upserts)) {
             const clean = normalizeTx(tx);
             if (clean) cloudMap.set(id, clean);
@@ -2337,6 +4822,7 @@
           saveState();
           renderHome();
           if (state.activePage === 'stats') renderStats();
+          refreshDrilldownIfOpen();
         },
         (err) => {
           state.cloudStatus = 'error';
@@ -2403,6 +4889,20 @@
           }
         },
         (err) => handleFirestoreError(err, OperationType.GET, `merchant_configs/${user.uid}`)
+      );
+
+      // 5. Real-time listener on monthly budget configuration
+      unsubBudget = fns.onSnapshot(
+        fns.doc(db, 'budget_configs', user.uid),
+        (docSnap) => {
+          if (!docSnap.exists()) return;
+          if (localStorage.getItem(STORAGE_KEYS.BUDGET_DIRTY) === '1') return;
+          state.budget = normalizeBudget(docSnap.data());
+          saveState();
+          renderHome();
+          if (state.activePage === 'stats') renderStats();
+        },
+        (err) => handleFirestoreError(err, OperationType.GET, `budget_configs/${user.uid}`)
       );
     });
   })();

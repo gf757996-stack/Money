@@ -15,6 +15,8 @@ rules_version = '2';
 //   - payment: string (required, size 1..60) - payment method label
 //   - date: string (required, size == 10, format YYYY-MM-DD) - expense calendar date
 //   - note: string (required, size 0..200) - optional memo (empty string when unset)
+//   - excludeFromBudget: bool (optional) - true when paid from special large-item reserve
+//   - isTransfer: bool (optional) - true when Octopus top-up/transfer excluded from spending
 //   - updatedAt: timestamp (required) - last modification timestamp
 //
 // Collection: /inbox_transactions/{docId}
@@ -28,6 +30,8 @@ rules_version = '2';
 //   - payment: string (required, size 1..60)
 //   - date: string (required, size == 10, format YYYY-MM-DD)
 //   - note: string (required, size 0..200)
+//   - excludeFromBudget: bool (optional)
+//   - isTransfer: bool (optional)
 //   - createdAt: timestamp (required)
 //
 // Collection: /merchant_configs/{userId}
@@ -41,6 +45,17 @@ rules_version = '2';
 //   - other: list<string> (required, <= 50 items, each item size 1..60)
 //   - lastPay: string (required, size 1..60) - last selected payment method
 //   - updatedAt: timestamp (required) - last modification timestamp
+//
+// Collection: /budget_configs/{userId}
+// Document ID: {userId} (Firebase Auth UID of the owner)
+// Fields:
+//   - ownerId: string (required, immutable on update, size 1..128, == userId)
+//   - monthlyIncome: number (required, >= 0 and <= 100000000)
+//   - savingsTarget: number (required, >= 0 and <= 100000000)
+//   - specialReserve: number (required, >= 0 and <= 100000000)
+//   - foodCap: number (required, >= 0 and <= 100000000)
+//   - transportCap: number (required, >= 0 and <= 100000000)
+//   - updatedAt: timestamp (required)
 //
 // ===============================================================
 // Access Matrix
@@ -66,6 +81,12 @@ rules_version = '2';
 //     get, list: authenticated owner (request.auth.uid == userId)
 //     create:    authenticated owner (request.auth.uid == userId && ownerId == userId) + isValidMerchantConfig
 //     update:    authenticated owner of existing doc (request.auth.uid == userId), immutable ['ownerId'] + isValidMerchantConfig
+//     delete:    authenticated owner (request.auth.uid == userId)
+//
+// - /budget_configs/{userId}:
+//     get, list: authenticated owner (request.auth.uid == userId)
+//     create:    authenticated owner (request.auth.uid == userId && ownerId == userId) + isValidBudgetConfig
+//     update:    authenticated owner of existing doc (request.auth.uid == userId), immutable ['ownerId'] + isValidBudgetConfig
 //     delete:    authenticated owner (request.auth.uid == userId)
 //
 // - All other paths: denied by default.
@@ -116,6 +137,10 @@ service cloud.firestore {
       return val is string && val.size() >= minLen && val.size() <= maxLen;
     }
 
+    function isValidBudgetNumber(val) {
+      return val is number && val >= 0 && val <= 100000000;
+    }
+
     function isValidCategory(categoryId) {
       return categoryId is string
         && categoryId in ['food', 'transport', 'shopping', 'entertainment', 'other'];
@@ -145,7 +170,7 @@ service cloud.firestore {
 
     function isValidTransaction(data) {
       return hasRequiredFields(['id', 'ownerId', 'categoryId', 'merchant', 'amount', 'payment', 'date', 'note', 'updatedAt'])
-        && hasOnlyAllowedFields(['id', 'ownerId', 'categoryId', 'merchant', 'amount', 'payment', 'date', 'note', 'updatedAt'])
+        && hasOnlyAllowedFields(['id', 'ownerId', 'categoryId', 'merchant', 'amount', 'payment', 'date', 'note', 'excludeFromBudget', 'isTransfer', 'updatedAt'])
         && isValidString(data.id, 1, 100)
         && isValidString(data.ownerId, 1, 128)
         && isValidCategory(data.categoryId)
@@ -156,6 +181,8 @@ service cloud.firestore {
         && isValidString(data.payment, 1, 60)
         && isValidDateString(data.date)
         && isValidString(data.note, 0, 200)
+        && (!('excludeFromBudget' in data) || data.excludeFromBudget is bool)
+        && (!('isTransfer' in data) || data.isTransfer is bool)
         && data.updatedAt is timestamp;
     }
 
@@ -169,6 +196,18 @@ service cloud.firestore {
         && isValidMerchantList(data.entertainment)
         && isValidMerchantList(data.other)
         && isValidString(data.lastPay, 1, 60)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBudgetConfig(data) {
+      return hasRequiredFields(['ownerId', 'monthlyIncome', 'savingsTarget', 'specialReserve', 'foodCap', 'transportCap', 'updatedAt'])
+        && hasOnlyAllowedFields(['ownerId', 'monthlyIncome', 'savingsTarget', 'specialReserve', 'foodCap', 'transportCap', 'updatedAt'])
+        && isValidString(data.ownerId, 1, 128)
+        && isValidBudgetNumber(data.monthlyIncome)
+        && isValidBudgetNumber(data.savingsTarget)
+        && isValidBudgetNumber(data.specialReserve)
+        && isValidBudgetNumber(data.foodCap)
+        && isValidBudgetNumber(data.transportCap)
         && data.updatedAt is timestamp;
     }
 
@@ -229,6 +268,22 @@ service cloud.firestore {
         && request.resource.data.ownerId == userId
         && areImmutableFieldsUnchanged(['ownerId'])
         && isValidMerchantConfig(request.resource.data);
+
+      allow delete: if isOwner(userId);
+    }
+
+    match /budget_configs/{userId} {
+      allow get, list: if isOwner(userId);
+
+      allow create: if isOwner(userId)
+        && request.resource.data.ownerId == userId
+        && isValidBudgetConfig(request.resource.data);
+
+      allow update: if isOwner(userId)
+        && resource != null
+        && request.resource.data.ownerId == userId
+        && areImmutableFieldsUnchanged(['ownerId'])
+        && isValidBudgetConfig(request.resource.data);
 
       allow delete: if isOwner(userId);
     }

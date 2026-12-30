@@ -2,7 +2,7 @@
   "entities": {
     "Transaction": {
       "title": "Expense Transaction",
-      "description": "A single personal expense transaction synced across the user's devices and backend assistant.",
+      "description": "A single personal expense or Octopus top-up/transfer transaction synced across the user's devices and backend assistant.",
       "type": "object",
       "properties": {
         "id": {
@@ -45,6 +45,14 @@
           "type": "string",
           "description": "Optional user memo (empty string when unset).",
           "maxLength": 200
+        },
+        "excludeFromBudget": {
+          "type": "boolean",
+          "description": "Optional flag marking a special/large-item reserve expense excluded from routine daily budget allowance."
+        },
+        "isTransfer": {
+          "type": "boolean",
+          "description": "Optional flag marking an Octopus top-up or account transfer excluded from total spending to prevent double counting."
         },
         "updatedAt": {
           "type": "timestamp",
@@ -108,6 +116,14 @@
           "type": "string",
           "description": "Optional memo string.",
           "maxLength": 200
+        },
+        "excludeFromBudget": {
+          "type": "boolean",
+          "description": "Optional flag marking a special/large-item reserve expense."
+        },
+        "isTransfer": {
+          "type": "boolean",
+          "description": "Optional flag marking an Octopus top-up or account transfer."
         },
         "createdAt": {
           "type": "timestamp",
@@ -176,12 +192,57 @@
         "lastPay",
         "updatedAt"
       ]
+    },
+    "BudgetConfig": {
+      "title": "User Monthly Allowance and Savings Plan",
+      "description": "Monthly allowance, mandatory savings target, special reserve fund, and category goal caps owned by a single user.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owner (matches document ID).",
+          "maxLength": 128
+        },
+        "monthlyIncome": {
+          "type": "number",
+          "description": "Monthly allowance or budget base in HKD (0..100000000)."
+        },
+        "savingsTarget": {
+          "type": "number",
+          "description": "Monthly mandatory savings target in HKD (0..100000000)."
+        },
+        "specialReserve": {
+          "type": "number",
+          "description": "Monthly special large-item reserve fund in HKD (0..100000000)."
+        },
+        "foodCap": {
+          "type": "number",
+          "description": "Monthly food category target cap in HKD (0..100000000)."
+        },
+        "transportCap": {
+          "type": "number",
+          "description": "Monthly transport category target cap in HKD (0..100000000)."
+        },
+        "updatedAt": {
+          "type": "timestamp",
+          "description": "Last update timestamp."
+        }
+      },
+      "required": [
+        "ownerId",
+        "monthlyIncome",
+        "savingsTarget",
+        "specialReserve",
+        "foodCap",
+        "transportCap",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
     "/transactions/{docId}": {
       "schema": "Transaction",
-      "description": "Owner-scoped personal expense transactions."
+      "description": "Owner-scoped personal expense and transfer transactions."
     },
     "/inbox_transactions/{docId}": {
       "schema": "InboxTransaction",
@@ -190,6 +251,10 @@
     "/merchant_configs/{userId}": {
       "schema": "MerchantConfig",
       "description": "Owner-scoped custom merchant presets and last payment preference."
+    },
+    "/budget_configs/{userId}": {
+      "schema": "BudgetConfig",
+      "description": "Owner-scoped monthly allowance, savings target, special reserve, and category budget caps."
     }
   }
 }
