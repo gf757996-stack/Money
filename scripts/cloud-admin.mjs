@@ -3,14 +3,15 @@
  * Backend Cloud Sync CLI for 極速記賬 (Money Tracker)
  *
  * Allows authenticated backend agents (via `gcloud auth print-access-token`)
- * to inspect existing records and push new expense transactions directly into
- * the user's Firestore Enterprise database (`money-tracker-db`), without
- * modifying or redeploying `index.html`.
+ * to inspect existing records, manage monthly budget config, and push new
+ * expense transactions directly into the user's Firestore Enterprise database
+ * (`money-tracker-db`), without modifying or redeploying `index.html`.
  *
  * Usage:
  *   node scripts/cloud-admin.mjs status
  *   node scripts/cloud-admin.mjs list [--limit 20]
- *   node scripts/cloud-admin.mjs add '[{"id":"...","date":"2026-12-28","categoryId":"transport","merchant":"港鐵 MTR","amount":2.2,"payment":"八達通","note":""}]'
+ *   node scripts/cloud-admin.mjs budget [--set '{"monthlyIncome":6000,"savingsTarget":1500,"specialReserve":400,"foodCap":2100,"transportCap":1050}']
+ *   node scripts/cloud-admin.mjs add '[{"id":"...","date":"2026-12-28","categoryId":"transport","merchant":"港鐵 MTR","amount":2.2,"payment":"八達通","note":"","excludeFromBudget":false,"isTransfer":false}]'
  */
 
 import { execFileSync } from 'node:child_process';
@@ -100,6 +101,12 @@ async function listAllDocs(token, collectionName, maxPages = 10) {
   return docs;
 }
 
+function clampBudgetNum(val, fallback) {
+  const num = Number(val);
+  if (!Number.isFinite(num) || num < 0 || num > 100000000) return fallback;
+  return Math.round(num * 100) / 100;
+}
+
 async function main() {
   const [cmd = 'status', ...args] = process.argv.slice(2);
   const token = getAccessToken();
@@ -107,6 +114,7 @@ async function main() {
   if (cmd === 'status') {
     const txs = await listAllDocs(token, 'transactions');
     const inbox = await listAllDocs(token, 'inbox_transactions');
+    const budgets = await listAllDocs(token, 'budget_configs');
     const owners = [...new Set(txs.map((t) => t.ownerId).filter(Boolean))];
     console.log(
       JSON.stringify(
@@ -115,6 +123,7 @@ async function main() {
           databaseId: DATABASE_ID,
           transactionsCount: txs.length,
           inboxPendingCount: inbox.length,
+          budgetConfigsCount: budgets.length,
           activeOwnerUids: owners,
         },
         null,
@@ -143,6 +152,47 @@ async function main() {
         2
       )
     );
+    return;
+  }
+
+  if (cmd === 'budget') {
+    const setIdx = args.indexOf('--set');
+    const budgets = await listAllDocs(token, 'budget_configs');
+    if (setIdx < 0) {
+      console.log(JSON.stringify({ budgetConfigs: budgets }, null, 2));
+      return;
+    }
+    const payload = JSON.parse(args[setIdx + 1] || '{}');
+    const txs = await listAllDocs(token, 'transactions');
+    const owners = [...new Set([...budgets.map((b) => b.ownerId), ...txs.map((t) => t.ownerId)].filter(Boolean))];
+    if (owners.length !== 1) {
+      throw new Error(`Expected exactly 1 active owner UID to update budget, found ${owners.length}`);
+    }
+    const uid = owners[0];
+    const current = budgets.find((b) => b.docId === uid) || {};
+    const nextBudget = {
+      monthlyIncome: clampBudgetNum(payload.monthlyIncome ?? current.monthlyIncome, 6000),
+      savingsTarget: clampBudgetNum(payload.savingsTarget ?? current.savingsTarget, 1500),
+      specialReserve: clampBudgetNum(payload.specialReserve ?? current.specialReserve, 400),
+      foodCap: clampBudgetNum(payload.foodCap ?? current.foodCap, 2100),
+      transportCap: clampBudgetNum(payload.transportCap ?? current.transportCap, 1050),
+    };
+    const nowIso = new Date().toISOString();
+    await firestoreRequest(token, `/budget_configs/${encodeURIComponent(uid)}`, {
+      method: 'PATCH',
+      body: JSON.stringify({
+        fields: {
+          ownerId: { stringValue: uid },
+          monthlyIncome: { doubleValue: nextBudget.monthlyIncome },
+          savingsTarget: { doubleValue: nextBudget.savingsTarget },
+          specialReserve: { doubleValue: nextBudget.specialReserve },
+          foodCap: { doubleValue: nextBudget.foodCap },
+          transportCap: { doubleValue: nextBudget.transportCap },
+          updatedAt: { timestampValue: nowIso },
+        },
+      }),
+    });
+    console.log(JSON.stringify({ ok: true, ownerId: uid, budget: nextBudget }, null, 2));
     return;
   }
 
@@ -176,6 +226,8 @@ async function main() {
       const payment = String(item.payment || '八達通').trim().slice(0, 60);
       const date = String(item.date || '').trim();
       const note = String(item.note || '').trim().slice(0, 200);
+      const isTransfer = Boolean(item.isTransfer);
+      const excludeFromBudget = !isTransfer && Boolean(item.excludeFromBudget);
 
       if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
         throw new Error(`Invalid date "${date}" (expected YYYY-MM-DD)`);
@@ -206,6 +258,8 @@ async function main() {
               payment: { stringValue: payment },
               date: { stringValue: date },
               note: { stringValue: note },
+              excludeFromBudget: { booleanValue: excludeFromBudget },
+              isTransfer: { booleanValue: isTransfer },
               updatedAt: { timestampValue: nowIso },
             },
           }),
@@ -225,6 +279,8 @@ async function main() {
               payment: { stringValue: payment },
               date: { stringValue: date },
               note: { stringValue: note },
+              excludeFromBudget: { booleanValue: excludeFromBudget },
+              isTransfer: { booleanValue: isTransfer },
               createdAt: { timestampValue: nowIso },
             },
           }),
@@ -237,7 +293,7 @@ async function main() {
     return;
   }
 
-  throw new Error(`Unknown command "${cmd}". Expected: status | list | add`);
+  throw new Error(`Unknown command "${cmd}". Expected: status | list | budget | add`);
 }
 
 main().catch((err) => {
