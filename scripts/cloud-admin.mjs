@@ -363,7 +363,15 @@ async function main() {
       if (t.isTransfer) continue;
       if (t.excludeFromBudget) monthSpecial += amt;
       else monthRegular += amt;
-      if (t.categoryId === 'transport' && t.payment === '八達通') {
+      const mLower = String(t.merchant || '').toLowerCase();
+      if (
+        t.categoryId === 'transport' &&
+        t.payment === '八達通' &&
+        !mLower.includes('的士') &&
+        !mLower.includes('uber') &&
+        !mLower.includes('taxi') &&
+        !mLower.includes('增值')
+      ) {
         ptfssEligible += amt;
       }
     }

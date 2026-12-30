@@ -386,6 +386,8 @@
 
     .toast-banner {
       position: fixed;
+      inset: auto;
+      margin: 0;
       bottom: calc(76px + var(--safe-bottom));
       left: 50%;
       transform: translate(-50%, 16px);
@@ -1913,7 +1915,7 @@
 <body>
 
 <h1 class="sr-only">極速記賬</h1>
-<div id="toast-banner" class="toast-banner" role="status" aria-live="polite"></div>
+<div id="toast-banner" class="toast-banner" popover="manual" role="status" aria-live="polite"></div>
 
 <main class="app-shell" id="app-shell">
   <!-- PAGE 1: HOME -->
@@ -2363,9 +2365,18 @@
     const el = document.getElementById('toast-banner');
     if (!el) return;
     el.textContent = msg;
+    if (typeof el.showPopover === 'function') {
+      try { if (el.matches(':popover-open')) el.hidePopover(); } catch (_) {}
+      try { el.showPopover(); } catch (_) {}
+    }
     el.classList.add('show');
     if (toastTimer) clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => el.classList.remove('show'), 3200);
+    toastTimer = setTimeout(() => {
+      el.classList.remove('show');
+      if (typeof el.hidePopover === 'function') {
+        try { el.hidePopover(); } catch (_) {}
+      }
+    }, 3200);
   }
 
   function getTodayStr(offsetDays = 0) {
@@ -2925,6 +2936,7 @@
   function openEditSheet(txId) {
     const tx = state.txs.find(t => t.id === txId);
     if (!tx) return;
+    closeDialogModal('drilldown-dialog');
     state.editingTxId = tx.id;
     state.currentCat = CATEGORIES.find(c => c.id === tx.categoryId) || CATEGORIES[4];
     state.currentMerchant = tx.merchant;
@@ -2985,10 +2997,12 @@
     const baseList = [...(state.merchants[state.currentCat.id] || [])];
     const counts = getMerchant30DayCounts(state.currentCat.id);
 
-    // Include any historical merchants in this category so user can pick e.g. 壽司郎 even on a fresh browser
-    for (const [mName] of counts.entries()) {
-      if (!baseList.includes(mName) && baseList.length < 50) {
-        baseList.push(mName);
+    // Include any historical merchants in this category outside manage mode so user can pick e.g. 壽司郎 even on a fresh browser
+    if (!state.manageMode) {
+      for (const [mName] of counts.entries()) {
+        if (!baseList.includes(mName) && baseList.length < 50) {
+          baseList.push(mName);
+        }
       }
     }
 
@@ -3294,6 +3308,11 @@
         if (state.amountStr.includes('.')) {
           const decimals = state.amountStr.split('.')[1];
           if (decimals.length >= 2) return;
+          if (k === '00' && decimals.length === 1) {
+            state.amountStr += '0';
+            updateAmountDisplay();
+            return;
+          }
         }
         if (state.amountStr === '0') {
           state.amountStr = (k === '00' || k === '0') ? '0' : k;
@@ -3823,11 +3842,21 @@
         dailyMap[t.date].push(t);
       });
 
+      const scopeBarHtml = `
+        <div class="scope-bar">
+          <div class="filter-chips">
+            <button type="button" class="chip-btn ${state.statsScope === 'all' ? 'active' : ''}" data-scope="all">全部支出 ${formatMoney(grossExpenseSum)}</button>
+            <button type="button" class="chip-btn ${state.statsScope === 'regular' ? 'active' : ''}" data-scope="regular">只看常態 ${formatMoney(regularSum)}</button>
+          </div>
+          ${transferSum > 0 ? `<span class="mini-tag transfer">另增值轉帳 ${formatMoney(transferSum)}</span>` : ''}
+        </div>
+      `;
+
       const dates = Object.keys(dailyMap).toSorted((a, b) => b.localeCompare(a));
       if (dates.length === 0) {
-        container.innerHTML = `<div class="empty-state">本月暫無每日支出紀錄</div>`;
+        container.innerHTML = `${scopeBarHtml}<div class="empty-state">本月暫無每日支出紀錄</div>`;
       } else {
-        container.innerHTML = dates.map((d, idx) => {
+        container.innerHTML = scopeBarHtml + dates.map((d, idx) => {
           const items = dailyMap[d];
           const daySum = items.reduce((s, t) => s + t.amount, 0);
           const subHtml = items.map(t => {
@@ -4344,6 +4373,11 @@
     }
 
     const existingIds = new Set(state.txs.map(t => t.id));
+    const existingCounts = new Map();
+    for (const t of state.txs) {
+      const k = `${t.date}|${t.merchant}|${Number(t.amount).toFixed(2)}|${t.note || ''}`;
+      existingCounts.set(k, (existingCounts.get(k) || 0) + 1);
+    }
     const baseTs = Date.now();
     const toImport = [];
     let skipped = 0;
@@ -4375,10 +4409,11 @@
       if (!tx) continue;
 
       const dupById = explicitId && existingIds.has(explicitId);
-      const dupByContent = !explicitId && state.txs.some(
-        t => t.date === tx.date && t.merchant === tx.merchant && Math.abs(t.amount - tx.amount) < 0.005 && t.note === tx.note
-      );
+      const contentKey = `${tx.date}|${tx.merchant}|${tx.amount.toFixed(2)}|${tx.note || ''}`;
+      const existingLeft = existingCounts.get(contentKey) || 0;
+      const dupByContent = !explicitId && existingLeft > 0;
       if (dupById || dupByContent) {
+        if (dupByContent) existingCounts.set(contentKey, existingLeft - 1);
         skipped++;
       } else {
         existingIds.add(tx.id);
@@ -4432,6 +4467,7 @@
       const idsToDelete = state.txs.map(t => t.id);
       state.txs = [];
       state.pendingOps.upserts = {};
+      state.pendingOps.deletes = [...new Set([...state.pendingOps.deletes, ...idsToDelete])];
       savePendingOps(state.pendingOps);
       saveState();
       renderHome();
@@ -4685,11 +4721,15 @@
       if (!user || !Array.isArray(ids) || ids.length === 0) return;
       try {
         for (let i = 0; i < ids.length; i += 400) {
+          const chunk = ids.slice(i, i + 400);
           const batch = fns.writeBatch(db);
-          for (const id of ids.slice(i, i + 400)) {
+          for (const id of chunk) {
             batch.delete(fns.doc(db, 'transactions', makeDocId(user.uid, id)));
           }
           await batch.commit();
+          const chunkSet = new Set(chunk);
+          state.pendingOps.deletes = state.pendingOps.deletes.filter(d => !chunkSet.has(d));
+          savePendingOps(state.pendingOps);
         }
       } catch (err) {
         handleFirestoreError(err, OperationType.DELETE, 'transactions');
