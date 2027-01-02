@@ -227,7 +227,8 @@ async function main() {
       const date = String(item.date || '').trim();
       const note = String(item.note || '').trim().slice(0, 200);
       const isTransfer = Boolean(item.isTransfer);
-      const excludeFromBudget = !isTransfer && Boolean(item.excludeFromBudget);
+      const isIncome = !isTransfer && Boolean(item.isIncome);
+      const excludeFromBudget = false;
 
       if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
         throw new Error(`Invalid date "${date}" (expected YYYY-MM-DD)`);
@@ -260,6 +261,7 @@ async function main() {
               note: { stringValue: note },
               excludeFromBudget: { booleanValue: excludeFromBudget },
               isTransfer: { booleanValue: isTransfer },
+              isIncome: { booleanValue: isIncome },
               updatedAt: { timestampValue: nowIso },
             },
           }),
@@ -281,6 +283,7 @@ async function main() {
               note: { stringValue: note },
               excludeFromBudget: { booleanValue: excludeFromBudget },
               isTransfer: { booleanValue: isTransfer },
+              isIncome: { booleanValue: isIncome },
               createdAt: { timestampValue: nowIso },
             },
           }),
@@ -329,6 +332,7 @@ async function main() {
 
     const weekTxs = txs.filter((t) => String(t.date || '') >= startDate && String(t.date || '') <= endDate);
     let weekTotal = 0;
+    let weekIncome = 0;
     let weekTransfer = 0;
     const catTotals = { food: 0, transport: 0, shopping: 0, entertainment: 0, other: 0 };
     const merchantTotals = new Map();
@@ -337,6 +341,10 @@ async function main() {
       const amt = Number(t.amount) || 0;
       if (t.isTransfer) {
         weekTransfer += amt;
+        continue;
+      }
+      if (t.isIncome) {
+        weekIncome += amt;
         continue;
       }
       weekTotal += amt;
@@ -351,10 +359,15 @@ async function main() {
 
     const monthTxs = txs.filter((t) => String(t.date || '').startsWith(currentYM));
     let monthTotal = 0;
+    let monthIncome = 0;
     let ptfssEligible = 0;
     for (const t of monthTxs) {
       const amt = Number(t.amount) || 0;
       if (t.isTransfer) continue;
+      if (t.isIncome) {
+        monthIncome += amt;
+        continue;
+      }
       monthTotal += amt;
       const mLower = String(t.merchant || '').toLowerCase();
       if (
@@ -369,9 +382,9 @@ async function main() {
       }
     }
     const ptfssSubsidy = ptfssEligible > 500 ? Math.min(400, Math.round(((ptfssEligible - 500) / 3) * 100) / 100) : 0;
-    const spendableCap = Math.max(0, (budget.monthlyIncome || 6000) - (budget.savingsTarget || 1500));
+    const spendableCap = Math.max(0, (budget.monthlyIncome || 6000) + monthIncome - (budget.savingsTarget || 1500));
     const weeklyTarget = Math.round((spendableCap / 4.33) * 100) / 100;
-    const projectedSurplus = Math.round(((budget.monthlyIncome || 6000) - monthTotal + ptfssSubsidy) * 100) / 100;
+    const projectedSurplus = Math.round(((budget.monthlyIncome || 6000) + monthIncome - monthTotal + ptfssSubsidy) * 100) / 100;
 
     const topMerchants = [...merchantTotals.entries()]
       .sort((a, b) => b[1].sum - a[1].sum)
@@ -381,8 +394,9 @@ async function main() {
     const summary = {
       period: { startDate, endDate, days, timezone: 'Asia/Hong_Kong' },
       week: {
-        txCount: weekTxs.filter((t) => !t.isTransfer).length,
+        txCount: weekTxs.filter((t) => !t.isTransfer && !t.isIncome).length,
         regularTotal: Math.round(weekTotal * 100) / 100,
+        incomeTotal: Math.round(weekIncome * 100) / 100,
         transferTotal: Math.round(weekTransfer * 100) / 100,
         dailyAvg: Math.round((weekTotal / days) * 100) / 100,
         weeklyTarget,
@@ -392,6 +406,7 @@ async function main() {
       month: {
         ym: currentYM,
         regularTotal: Math.round(monthTotal * 100) / 100,
+        incomeTotal: Math.round(monthIncome * 100) / 100,
         spendableCap,
         remainingRegularBudget: Math.round((spendableCap - monthTotal) * 100) / 100,
         ptfssEligible: Math.round(ptfssEligible * 100) / 100,

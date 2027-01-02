@@ -1106,7 +1106,7 @@
 
     .flag-pills {
       display: grid;
-      grid-template-columns: 1fr;
+      grid-template-columns: 1fr 1fr;
       gap: 6px;
     }
 
@@ -1125,16 +1125,49 @@
       text-overflow: ellipsis;
     }
 
-    .flag-pill.active-special {
-      background: var(--pink-soft);
-      border-color: rgba(255, 55, 95, 0.5);
-      color: #ff6482;
+    .flag-pill.active-income {
+      background: rgba(48, 209, 88, 0.16);
+      border-color: rgba(48, 209, 88, 0.55);
+      color: var(--green);
     }
 
     .flag-pill.active-transfer {
       background: rgba(100, 210, 255, 0.16);
       border-color: rgba(100, 210, 255, 0.5);
       color: var(--teal);
+    }
+
+    .action-pill.income {
+      background: rgba(48, 209, 88, 0.14);
+      border-color: rgba(48, 209, 88, 0.4);
+      color: var(--green);
+    }
+
+    .badge.income,
+    .mini-tag.income {
+      background: rgba(48, 209, 88, 0.16);
+      border: 1px solid rgba(48, 209, 88, 0.35);
+      color: var(--green);
+    }
+
+    .tx-amount.income {
+      color: var(--green);
+    }
+
+    .amount-display.income-mode {
+      border-color: rgba(48, 209, 88, 0.5);
+      background: rgba(48, 209, 88, 0.08);
+    }
+
+    .amount-display.income-mode .amount-currency,
+    .amount-display.income-mode .amount-value {
+      color: var(--green);
+    }
+
+    .key-btn.save.income-mode {
+      background: var(--green);
+      border-color: var(--green);
+      color: #041309;
     }
 
     .pay-pills {
@@ -1966,6 +1999,7 @@
         </div>
         <div class="summary-sub">
           <div class="pill-actions">
+            <button type="button" class="action-pill income" id="open-income-btn">+ 額外收入</button>
             <button type="button" class="action-pill" id="open-budget-btn">⚙️ 預算</button>
             <button type="button" class="sync-pill" id="sync-pill-btn">
               <span class="sync-dot" aria-hidden="true"></span>
@@ -1998,6 +2032,7 @@
         <div class="filter-chips" id="home-filter-chips">
           <button type="button" class="chip-btn active" data-filter="all">全部</button>
           <button type="button" class="chip-btn" data-filter="month">本月</button>
+          <button type="button" class="chip-btn" data-filter="income">額外收入</button>
           <button type="button" class="chip-btn" data-filter="other_unnoted">待補註</button>
         </div>
         <span class="tx-count-readout" id="tx-count-label">0 筆</span>
@@ -2087,6 +2122,7 @@
     <div class="quick-notes-strip" id="quick-notes-strip"></div>
 
     <div class="flag-pills">
+      <button type="button" class="flag-pill" id="flag-income-btn">💰 額外收入（加可用額）</button>
       <button type="button" class="flag-pill" id="flag-transfer-btn">🔄 增值／轉帳（不計支出）</button>
     </div>
 
@@ -2426,7 +2462,7 @@
   }
 
   function isEligibleOctopusPublicTransport(tx) {
-    if (!tx || tx.isTransfer) return false;
+    if (!tx || tx.isTransfer || tx.isIncome) return false;
     if (tx.categoryId !== 'transport' || tx.payment !== '八達通') return false;
     const m = tx.merchant.toLowerCase();
     if (m.includes('的士') || m.includes('uber') || m.includes('taxi') || m.includes('增值')) {
@@ -2434,6 +2470,8 @@
     }
     return true;
   }
+
+  const DEFAULT_INCOME_SOURCES = ['家人資助', '朋友還款', '兼職／人工', '利是／獎金', '二手／退款', '其他收入'];
 
   function calculatePtfssSubsidy(eligibleAmount) {
     if (!(eligibleAmount > 500)) return 0;
@@ -2453,8 +2491,9 @@
     const payment = String(raw.payment || PAYMENT_METHODS[0]).trim().slice(0, 60) || PAYMENT_METHODS[0];
     const note = String(raw.note ?? '').trim().slice(0, 200);
     const isTransfer = Boolean(raw.isTransfer);
+    const isIncome = !isTransfer && Boolean(raw.isIncome);
     const excludeFromBudget = false;
-    return { id, categoryId, merchant, amount, payment, date, note, excludeFromBudget, isTransfer };
+    return { id, categoryId, merchant, amount, payment, date, note, excludeFromBudget, isTransfer, isIncome };
   }
 
   function normalizeBudget(raw) {
@@ -2657,6 +2696,7 @@
 
     return state.txs.filter(tx => {
       if (state.homeFilter === 'month' && !tx.date.startsWith(currentYM)) return false;
+      if (state.homeFilter === 'income' && !tx.isIncome) return false;
       if (state.homeFilter === 'other_unnoted') {
         const isGeneric = tx.merchant === 'Other' || tx.merchant === '雜項';
         if (!isGeneric || tx.note.trim().length > 0) return false;
@@ -2696,7 +2736,7 @@
 
     const iconEl = document.createElement('div');
     iconEl.className = 'tx-icon';
-    iconEl.textContent = cat.emoji;
+    iconEl.textContent = tx.isIncome ? '💰' : cat.emoji;
 
     const infoEl = document.createElement('div');
     infoEl.className = 'tx-info';
@@ -2717,7 +2757,12 @@
 
     metaEl.append(dateSpan, badgeSpan);
 
-    if (tx.isTransfer) {
+    if (tx.isIncome) {
+      const inc = document.createElement('span');
+      inc.className = 'badge income';
+      inc.textContent = '💰 額外收入';
+      metaEl.append(inc);
+    } else if (tx.isTransfer) {
       const tr = document.createElement('span');
       tr.className = 'badge transfer';
       tr.textContent = '🔄 轉帳不計支';
@@ -2738,8 +2783,8 @@
     rightEl.className = 'tx-right';
 
     const amtEl = document.createElement('div');
-    amtEl.className = tx.isTransfer ? 'tx-amount transfer' : 'tx-amount';
-    amtEl.textContent = formatMoney(tx.amount);
+    amtEl.className = tx.isIncome ? 'tx-amount income' : (tx.isTransfer ? 'tx-amount transfer' : 'tx-amount');
+    amtEl.textContent = tx.isIncome ? `+${formatMoney(tx.amount)}` : formatMoney(tx.amount);
 
     const delBtn = document.createElement('button');
     delBtn.type = 'button';
@@ -2764,6 +2809,7 @@
 
     let regularMonthSum = 0;
     let regularBeforeTodaySum = 0;
+    let incomeMonthSum = 0;
     let transferMonthSum = 0;
     let todayRegularSum = 0;
 
@@ -2771,17 +2817,20 @@
       if (tx.date.startsWith(currentYM)) {
         if (tx.isTransfer) {
           transferMonthSum += tx.amount;
+        } else if (tx.isIncome) {
+          incomeMonthSum += tx.amount;
         } else {
           regularMonthSum += tx.amount;
           if (tx.date < today) regularBeforeTodaySum += tx.amount;
         }
       }
-      if (tx.date === today && !tx.isTransfer) {
+      if (tx.date === today && !tx.isTransfer && !tx.isIncome) {
         todayRegularSum += tx.amount;
       }
     }
 
-    const spendableCap = getSpendableCap(state.budget);
+    const baseSpendableCap = getSpendableCap(state.budget);
+    const spendableCap = Math.round((baseSpendableCap + incomeMonthSum) * 100) / 100;
     const remainBudget = Math.round((spendableCap - regularMonthSum) * 100) / 100;
     const totalDays = getDaysInMonth(now.getFullYear(), now.getMonth() + 1);
     const daysLeftIncludingToday = Math.max(1, totalDays - now.getDate() + 1);
@@ -2794,6 +2843,12 @@
 
     const extraBadgesEl = document.getElementById('month-extra-badges');
     extraBadgesEl.replaceChildren();
+    if (incomeMonthSum > 0) {
+      const b = document.createElement('span');
+      b.className = 'mini-tag income';
+      b.textContent = `額外收入 +${formatMoney(incomeMonthSum)}`;
+      extraBadgesEl.append(b);
+    }
     if (transferMonthSum > 0) {
       const b = document.createElement('span');
       b.className = 'mini-tag transfer';
@@ -2813,7 +2868,10 @@
       remainEl.classList.add('over');
     }
 
-    document.getElementById('budget-cap-text').textContent = `上限 ${formatMoney(spendableCap)}（強制儲蓄 ${formatMoney(state.budget.savingsTarget)}）`;
+    const capDetail = incomeMonthSum > 0
+      ? `含額外 +${formatMoney(incomeMonthSum)} · 儲 ${formatMoney(state.budget.savingsTarget)}`
+      : `強制儲蓄 ${formatMoney(state.budget.savingsTarget)}`;
+    document.getElementById('budget-cap-text').textContent = `上限 ${formatMoney(spendableCap)}（${capDetail}）`;
 
     const prog = document.getElementById('budget-progress');
     const maxCap = spendableCap > 0 ? spendableCap : 1;
@@ -2930,6 +2988,7 @@
     state.selectedPay = state.lastPay;
     state.excludeFromBudget = false;
     state.isTransfer = false;
+    state.isIncome = false;
     document.getElementById('note-input').value = '';
     document.getElementById('sheet-delete-btn').hidden = true;
 
@@ -2937,6 +2996,26 @@
     document.getElementById('sheet-backdrop').classList.add('open');
     document.getElementById('record-sheet').classList.add('open');
   }
+
+  function openIncomeSheet() {
+    state.editingTxId = null;
+    state.currentCat = CATEGORIES.find(c => c.id === 'other') || CATEGORIES[4];
+    state.manageMode = false;
+    state.amountStr = '0';
+    state.selectedDate = getTodayStr(0);
+    state.selectedPay = state.lastPay;
+    state.excludeFromBudget = false;
+    state.isTransfer = false;
+    state.isIncome = true;
+    document.getElementById('note-input').value = '';
+    document.getElementById('sheet-delete-btn').hidden = true;
+
+    showLayer1();
+    document.getElementById('sheet-backdrop').classList.add('open');
+    document.getElementById('record-sheet').classList.add('open');
+  }
+
+  document.getElementById('open-income-btn').addEventListener('click', openIncomeSheet);
 
   function openEditSheet(txId) {
     const tx = state.txs.find(t => t.id === txId);
@@ -2949,8 +3028,9 @@
     state.amountStr = String(tx.amount);
     state.selectedDate = tx.date;
     state.selectedPay = PAYMENT_METHODS.includes(tx.payment) ? tx.payment : PAYMENT_METHODS[0];
-    state.excludeFromBudget = Boolean(tx.excludeFromBudget);
+    state.excludeFromBudget = false;
     state.isTransfer = Boolean(tx.isTransfer);
+    state.isIncome = Boolean(tx.isIncome);
     document.getElementById('note-input').value = tx.note || '';
 
     const delBtn = document.getElementById('sheet-delete-btn');
@@ -2973,7 +3053,7 @@
     const cutoff = getTodayStr(-30);
     const counts = new Map();
     for (const tx of state.txs) {
-      if (tx.categoryId === catId && tx.date >= cutoff) {
+      if (tx.categoryId === catId && !tx.isIncome && tx.date >= cutoff) {
         counts.set(tx.merchant, (counts.get(tx.merchant) || 0) + 1);
       }
     }
@@ -2983,22 +3063,67 @@
   function showLayer1() {
     document.getElementById('layer1').classList.remove('hidden');
     document.getElementById('layer2').classList.remove('active');
-    document.getElementById('sheet-title').textContent = `${state.currentCat.emoji} ${state.currentCat.name}`;
-    document.getElementById('layer1-hint').textContent = state.manageMode
-      ? '點擊商戶即可從清單移除'
-      : '已按近 30 日使用次數自動排序常用商戶';
-
     const rightBtn = document.getElementById('sheet-right-btn');
-    rightBtn.textContent = state.manageMode ? '完成' : '管理商戶';
-    rightBtn.classList.toggle('active', state.manageMode);
-    rightBtn.onclick = () => {
-      state.manageMode = !state.manageMode;
-      showLayer1();
-    };
+    if (state.isIncome) {
+      document.getElementById('sheet-title').textContent = '💰 額外收入';
+      document.getElementById('layer1-hint').textContent = '選擇收入來源，金額會自動加到本月可用額度';
+      rightBtn.textContent = '關閉';
+      rightBtn.classList.remove('active');
+      rightBtn.onclick = closeSheet;
+    } else {
+      document.getElementById('sheet-title').textContent = `${state.currentCat.emoji} ${state.currentCat.name}`;
+      document.getElementById('layer1-hint').textContent = state.manageMode
+        ? '點擊商戶即可從清單移除'
+        : '已按近 30 日使用次數自動排序常用商戶';
+      rightBtn.textContent = state.manageMode ? '完成' : '管理商戶';
+      rightBtn.classList.toggle('active', state.manageMode);
+      rightBtn.onclick = () => {
+        state.manageMode = !state.manageMode;
+        showLayer1();
+      };
+    }
     renderMerchants();
   }
 
   function renderMerchants() {
+    if (state.isIncome) {
+      const incomeList = [...DEFAULT_INCOME_SOURCES];
+      for (const tx of state.txs) {
+        if (tx.isIncome && tx.merchant && !incomeList.includes(tx.merchant) && incomeList.length < 30) {
+          incomeList.push(tx.merchant);
+        }
+      }
+      const grid = document.getElementById('merchant-grid');
+      const frag = document.createDocumentFragment();
+      for (const src of incomeList) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'merchant-btn';
+        const titleSpan = document.createElement('span');
+        titleSpan.textContent = src;
+        btn.append(titleSpan);
+        btn.addEventListener('click', () => {
+          state.currentMerchant = src;
+          showLayer2();
+        });
+        frag.append(btn);
+      }
+      const addBtn = document.createElement('button');
+      addBtn.type = 'button';
+      addBtn.className = 'merchant-btn add-btn';
+      addBtn.textContent = '+ 自訂來源';
+      addBtn.addEventListener('click', () => {
+        const custom = prompt('輸入額外收入來源（例如：阿媽、補習、退稅）：');
+        if (custom && custom.trim()) {
+          state.currentMerchant = custom.trim().slice(0, 60);
+          showLayer2();
+        }
+      });
+      frag.append(addBtn);
+      grid.replaceChildren(frag);
+      return;
+    }
+
     const baseList = [...(state.merchants[state.currentCat.id] || [])];
     const counts = getMerchant30DayCounts(state.currentCat.id);
 
@@ -3198,12 +3323,31 @@
   document.getElementById('note-input').addEventListener('input', renderQuickNoteTags);
 
   function renderFlagPills() {
+    const incBtn = document.getElementById('flag-income-btn');
     const trBtn = document.getElementById('flag-transfer-btn');
-    if (trBtn) trBtn.classList.toggle('active-transfer', state.isTransfer);
+    if (incBtn) incBtn.classList.toggle('active-income', Boolean(state.isIncome));
+    if (trBtn) trBtn.classList.toggle('active-transfer', Boolean(state.isTransfer));
+
+    const amtBox = document.querySelector('.amount-display');
+    const currEl = document.querySelector('.amount-currency');
+    const saveBtn = document.getElementById('save-tx-btn');
+    if (amtBox) amtBox.classList.toggle('income-mode', Boolean(state.isIncome));
+    if (currEl) currEl.textContent = state.isIncome ? '+HK$' : 'HK$';
+    if (saveBtn) {
+      saveBtn.classList.toggle('income-mode', Boolean(state.isIncome));
+      saveBtn.innerHTML = state.isIncome ? '確認<br>入帳' : '確認<br>儲存';
+    }
   }
+
+  document.getElementById('flag-income-btn').addEventListener('click', () => {
+    state.isIncome = !state.isIncome;
+    if (state.isIncome) state.isTransfer = false;
+    renderFlagPills();
+  });
 
   document.getElementById('flag-transfer-btn').addEventListener('click', () => {
     state.isTransfer = !state.isTransfer;
+    if (state.isTransfer) state.isIncome = false;
     renderFlagPills();
   });
 
@@ -3211,10 +3355,11 @@
     document.getElementById('layer1').classList.add('hidden');
     document.getElementById('layer2').classList.add('active');
     const prefix = state.editingTxId ? '✏️ ' : '';
-    document.getElementById('sheet-title').textContent = `${prefix}${state.currentCat.emoji} ${state.currentMerchant}`;
+    const icon = state.isIncome ? '💰' : state.currentCat.emoji;
+    document.getElementById('sheet-title').textContent = `${prefix}${icon} ${state.currentMerchant}`;
 
     const rightBtn = document.getElementById('sheet-right-btn');
-    rightBtn.textContent = '‹ 改選商戶';
+    rightBtn.textContent = state.isIncome ? '‹ 改選來源' : '‹ 改選商戶';
     rightBtn.classList.remove('active');
     rightBtn.onclick = () => {
       state.manageMode = false;
@@ -3390,6 +3535,7 @@
     }
 
     const isEditing = Boolean(state.editingTxId);
+    const isIncome = !state.isTransfer && Boolean(state.isIncome);
     const txObj = {
       id: isEditing ? state.editingTxId : String(Date.now()),
       categoryId: state.currentCat.id,
@@ -3398,8 +3544,9 @@
       payment: state.selectedPay,
       date: state.selectedDate,
       note: document.getElementById('note-input').value.trim().slice(0, 200),
-      excludeFromBudget: !state.isTransfer && Boolean(state.excludeFromBudget),
-      isTransfer: Boolean(state.isTransfer)
+      excludeFromBudget: false,
+      isTransfer: Boolean(state.isTransfer),
+      isIncome
     };
 
     state.lastPay = state.selectedPay;
@@ -3407,7 +3554,9 @@
     closeSheet();
 
     if (isEditing) {
-      showToast(`✅ 已更新：${txObj.merchant} ${formatMoney(txObj.amount)}`);
+      showToast(`✅ 已更新：${txObj.merchant} ${isIncome ? '+' : ''}${formatMoney(txObj.amount)}`);
+    } else if (isIncome) {
+      showToast(`💰 已入帳額外收入：${txObj.merchant} +${formatMoney(txObj.amount)}`);
     } else if (isQuick) {
       showToast(`⚡ 極速入數：${txObj.merchant} ${formatMoney(txObj.amount)}`);
     }
@@ -3566,17 +3715,18 @@
 
     const rawMonthTxs = state.txs.filter(t => t.date.startsWith(ym));
     const transferTxs = rawMonthTxs.filter(t => t.isTransfer);
-    const specialTxs = rawMonthTxs.filter(t => !t.isTransfer && t.excludeFromBudget);
-    const regularTxs = rawMonthTxs.filter(t => !t.isTransfer && !t.excludeFromBudget);
+    const incomeTxs = rawMonthTxs.filter(t => !t.isTransfer && t.isIncome);
+    const expenseTxs = rawMonthTxs.filter(t => !t.isTransfer && !t.isIncome);
 
     const transferSum = transferTxs.reduce((s, t) => s + t.amount, 0);
-    const specialSum = specialTxs.reduce((s, t) => s + t.amount, 0);
-    const regularSum = regularTxs.reduce((s, t) => s + t.amount, 0);
-    const grossExpenseSum = regularSum + specialSum;
+    const incomeSum = incomeTxs.reduce((s, t) => s + t.amount, 0);
+    const grossExpenseSum = expenseTxs.reduce((s, t) => s + t.amount, 0);
 
-    const scopedTxs = state.statsScope === 'regular' ? regularTxs : [...regularTxs, ...specialTxs];
-    const scopedTotal = scopedTxs.reduce((s, t) => s + t.amount, 0);
-    const spendableCap = getSpendableCap(state.budget);
+    const scopedTxs = expenseTxs;
+    const scopedTotal = grossExpenseSum;
+    const baseSpendableCap = getSpendableCap(state.budget);
+    const spendableCap = Math.round((baseSpendableCap + incomeSum) * 100) / 100;
+    const effectiveIncome = Math.round((state.budget.monthlyIncome + incomeSum) * 100) / 100;
 
     // PTFSS calculation for this month
     const eligibleOctopus = rawMonthTxs
@@ -3588,8 +3738,8 @@
       .reduce((s, t) => s + t.amount, 0);
     const netTransport = Math.max(0, totalTransportAll - ptfssSubsidy);
 
-    // Projected net monthly surplus (Income - gross expenses + PTFSS subsidy)
-    const projectedSurplus = Math.round((state.budget.monthlyIncome - grossExpenseSum + ptfssSubsidy) * 100) / 100;
+    // Projected net monthly surplus (Income + Extra Income - gross expenses + PTFSS subsidy)
+    const projectedSurplus = Math.round((effectiveIncome - grossExpenseSum + ptfssSubsidy) * 100) / 100;
 
     const container = document.getElementById('stats-content');
 
@@ -3623,7 +3773,7 @@
         let reg = 0;
         let sp = 0;
         for (const t of state.txs) {
-          if (t.date.startsWith(mKey) && !t.isTransfer) {
+          if (t.date.startsWith(mKey) && !t.isTransfer && !t.isIncome) {
             if (t.excludeFromBudget) sp += t.amount;
             else reg += t.amount;
           }
@@ -3711,7 +3861,7 @@
       const daysInViewedMonth = getDaysInMonth(state.statsYear, state.statsMonth);
       const daysElapsed = isCurrentStatsMonth ? Math.max(1, nowObj.getDate()) : daysInViewedMonth;
       const runRateTotal = Math.round((grossExpenseSum / daysElapsed) * daysInViewedMonth);
-      const runRateSurplus = Math.round(state.budget.monthlyIncome - runRateTotal + ptfssSubsidy);
+      const runRateSurplus = Math.round(effectiveIncome - runRateTotal + ptfssSubsidy);
 
       const insightItems = [];
       if (isCurrentStatsMonth && grossExpenseSum > 0) {
@@ -3725,7 +3875,7 @@
         const topPct = scopedTotal > 0 ? Math.round((topInfo.sum / scopedTotal) * 100) : 0;
         insightItems.push(`🔥 本月最大消費商戶為 <strong>${escapeHtml(topName)}</strong>（${topInfo.count} 次共 ${formatMoney(topInfo.sum)}，佔 ${topPct}%）。`);
       }
-      const unnotedOtherCount = rawMonthTxs.filter(t => (t.merchant === 'Other' || t.merchant === '雜項') && !t.note.trim()).length;
+      const unnotedOtherCount = rawMonthTxs.filter(t => !t.isIncome && (t.merchant === 'Other' || t.merchant === '雜項') && !t.note.trim()).length;
       if (unnotedOtherCount > 0) {
         insightItems.push(`📝 本月有 <strong>${unnotedOtherCount} 筆</strong>未填備註的「Other／雜項」，回首頁點「待補註」可快速整理。`);
       }
@@ -3735,13 +3885,22 @@
         ? `🔁 每月固定開支範本（本月 ${pendingRecurringCount} 筆待入帳）`
         : '🔁 每月固定開支範本（本月已全數入帳）';
 
+      const statsTopBadges = [
+        incomeSum > 0 ? `<span class="mini-tag income">額外收入 +${formatMoney(incomeSum)}</span>` : '',
+        transferSum > 0 ? `<span class="mini-tag transfer">另增值轉帳 ${formatMoney(transferSum)}</span>` : ''
+      ].filter(Boolean).join(' ');
+
+      const incomeHeaderLabel = incomeSum > 0
+        ? `零用 ${formatMoney(state.budget.monthlyIncome)} ＋ 額外 ${formatMoney(incomeSum)}`
+        : `零用 ${formatMoney(state.budget.monthlyIncome)}`;
+
       container.innerHTML = `
-        ${transferSum > 0 ? `<div class="scope-bar"><span class="mini-tag transfer">另增值轉帳 ${formatMoney(transferSum)}</span></div>` : ''}
+        ${statsTopBadges ? `<div class="scope-bar">${statsTopBadges}</div>` : ''}
 
         <div class="glass-card stat-card">
           <div class="stat-card-title">
             <span>💰 月度儲蓄與預算結算</span>
-            <span class="stat-card-sub">零用 ${formatMoney(state.budget.monthlyIncome)}</span>
+            <span class="stat-card-sub">${incomeHeaderLabel}</span>
           </div>
           <div class="budget-overview-grid">
             <div class="budget-metric-box">
@@ -3822,14 +3981,16 @@
       `;
     } else {
       const dailyMap = {};
-      scopedTxs.forEach(t => {
+      [...scopedTxs, ...incomeTxs].forEach(t => {
         if (!dailyMap[t.date]) dailyMap[t.date] = [];
         dailyMap[t.date].push(t);
       });
 
-      const scopeBarHtml = transferSum > 0
-        ? `<div class="scope-bar"><span class="mini-tag transfer">另增值轉帳 ${formatMoney(transferSum)}</span></div>`
-        : '';
+      const detailedTopBadges = [
+        incomeSum > 0 ? `<span class="mini-tag income">額外收入 +${formatMoney(incomeSum)}</span>` : '',
+        transferSum > 0 ? `<span class="mini-tag transfer">另增值轉帳 ${formatMoney(transferSum)}</span>` : ''
+      ].filter(Boolean).join(' ');
+      const scopeBarHtml = detailedTopBadges ? `<div class="scope-bar">${detailedTopBadges}</div>` : '';
 
       const dates = Object.keys(dailyMap).toSorted((a, b) => b.localeCompare(a));
       if (dates.length === 0) {
@@ -3837,16 +3998,24 @@
       } else {
         container.innerHTML = scopeBarHtml + dates.map((d, idx) => {
           const items = dailyMap[d];
-          const daySum = items.reduce((s, t) => s + t.amount, 0);
+          const dayExpenseSum = items.filter(t => !t.isIncome).reduce((s, t) => s + t.amount, 0);
+          const dayIncomeSum = items.filter(t => t.isIncome).reduce((s, t) => s + t.amount, 0);
           const subHtml = items.map(t => {
             const cat = CATEGORIES.find(c => c.id === t.categoryId) || CATEGORIES[4];
+            const icon = t.isIncome ? '💰' : cat.emoji;
+            const amtText = t.isIncome ? `+${formatMoney(t.amount)}` : formatMoney(t.amount);
+            const amtStyle = t.isIncome ? 'color:var(--green);font-weight:600;' : '';
             return `
               <div class="daily-sub-row" data-edit-tx="${escapeHtml(t.id)}">
-                <span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${cat.emoji} ${escapeHtml(t.merchant)} ${t.note ? `<span style="color:var(--text-secondary);">(${escapeHtml(t.note)})</span>` : ''}</span>
-                <span style="font-variant-numeric:tabular-nums;flex-shrink:0;">${formatMoney(t.amount)} ✎</span>
+                <span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${icon} ${escapeHtml(t.merchant)} ${t.note ? `<span style="color:var(--text-secondary);">(${escapeHtml(t.note)})</span>` : ''}</span>
+                <span style="font-variant-numeric:tabular-nums;flex-shrink:0;${amtStyle}">${amtText} ✎</span>
               </div>
             `;
           }).join('');
+
+          const headerTotalHtml = dayIncomeSum > 0
+            ? `${formatMoney(dayExpenseSum)} <span style="color:var(--green);font-size:12px;">+${formatMoney(dayIncomeSum)}</span>`
+            : formatMoney(dayExpenseSum);
 
           return `
             <details class="glass-card daily-card" ${idx < 3 ? 'open' : ''}>
@@ -3855,7 +4024,7 @@
                   <span class="daily-date">${escapeHtml(d)}</span>
                   <span class="daily-count">${items.length} 筆 ▾</span>
                 </div>
-                <div class="daily-total">${formatMoney(daySum)}</div>
+                <div class="daily-total">${headerTotalHtml}</div>
               </summary>
               <div class="daily-items">${subHtml}</div>
             </details>
@@ -4061,7 +4230,7 @@
       showToast('目前沒有任何紀錄可匯出');
       return;
     }
-    const headers = ['日期', '分類', '商戶/公司', '金額(HKD)', '支付方式', '備註', '轉帳不計支', 'ID'];
+    const headers = ['日期', '分類', '商戶/公司', '金額(HKD)', '支付方式', '備註', '轉帳不計支', '額外收入', 'ID'];
     const sorted = state.txs.toSorted((a, b) => b.date.localeCompare(a.date) || Number(b.id) - Number(a.id));
     const rows = sorted.map(t => {
       const cat = CATEGORIES.find(c => c.id === t.categoryId)?.name || '其他';
@@ -4073,6 +4242,7 @@
         `"${t.payment.replace(/"/g, '""')}"`,
         `"${(t.note || '').replace(/"/g, '""')}"`,
         t.isTransfer ? '1' : '0',
+        t.isIncome ? '1' : '0',
         `"${t.id.replace(/"/g, '""')}"`
       ].join(',');
     });
@@ -4368,9 +4538,11 @@
       const amount = parseFloat(r[3]);
       const payment = (r[4] || '八達通').trim();
       const note = (r[5] || '').trim();
-      const hasLegacySpecialCol = r.length >= 9;
-      const isTransfer = hasLegacySpecialCol ? (r[7] === '1' || r[7] === 'true') : (r[6] === '1' || r[6] === 'true');
-      const explicitId = (hasLegacySpecialCol ? (r[8] || '') : (r[7] || '')).trim();
+      const headerRow = rows[0] || [];
+      const hasIncomeCol = headerRow.some(h => String(h || '').includes('額外收入'));
+      const isTransfer = hasIncomeCol ? (r[6] === '1' || r[6] === 'true') : (r.length >= 9 ? (r[7] === '1' || r[7] === 'true') : (r[6] === '1' || r[6] === 'true'));
+      const isIncome = hasIncomeCol && (r[7] === '1' || r[7] === 'true');
+      const explicitId = (r.length >= 9 ? (r[8] || '') : (r[7] || '')).trim();
 
       const tx = normalizeTx({
         id: explicitId || `csv_${baseTs}_${i}`,
@@ -4381,7 +4553,8 @@
         payment,
         note,
         excludeFromBudget: false,
-        isTransfer
+        isTransfer,
+        isIncome
       });
       if (!tx) continue;
 

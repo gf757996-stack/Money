@@ -17,6 +17,7 @@ rules_version = '2';
 //   - note: string (required, size 0..200) - optional memo (empty string when unset)
 //   - excludeFromBudget: bool (optional) - true when paid from special large-item reserve
 //   - isTransfer: bool (optional) - true when Octopus top-up/transfer excluded from spending
+//   - isIncome: bool (optional) - true when extra income (額外收入)
 //   - updatedAt: timestamp (required) - last modification timestamp
 //
 // Collection: /inbox_transactions/{docId}
@@ -32,6 +33,7 @@ rules_version = '2';
 //   - note: string (required, size 0..200)
 //   - excludeFromBudget: bool (optional)
 //   - isTransfer: bool (optional)
+//   - isIncome: bool (optional)
 //   - createdAt: timestamp (required)
 //
 // Collection: /merchant_configs/{userId}
@@ -170,7 +172,7 @@ service cloud.firestore {
 
     function isValidTransaction(data) {
       return hasRequiredFields(['id', 'ownerId', 'categoryId', 'merchant', 'amount', 'payment', 'date', 'note', 'updatedAt'])
-        && hasOnlyAllowedFields(['id', 'ownerId', 'categoryId', 'merchant', 'amount', 'payment', 'date', 'note', 'excludeFromBudget', 'isTransfer', 'updatedAt'])
+        && hasOnlyAllowedFields(['id', 'ownerId', 'categoryId', 'merchant', 'amount', 'payment', 'date', 'note', 'excludeFromBudget', 'isTransfer', 'isIncome', 'updatedAt'])
         && isValidString(data.id, 1, 100)
         && isValidString(data.ownerId, 1, 128)
         && isValidCategory(data.categoryId)
@@ -183,6 +185,7 @@ service cloud.firestore {
         && isValidString(data.note, 0, 200)
         && (!('excludeFromBudget' in data) || data.excludeFromBudget is bool)
         && (!('isTransfer' in data) || data.isTransfer is bool)
+        && (!('isIncome' in data) || data.isIncome is bool)
         && data.updatedAt is timestamp;
     }
 

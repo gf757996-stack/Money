@@ -54,6 +54,10 @@
           "type": "boolean",
           "description": "Optional flag marking an Octopus top-up or account transfer excluded from total spending to prevent double counting."
         },
+        "isIncome": {
+          "type": "boolean",
+          "description": "Optional flag marking an extra income entry (e.g. family support, repayment, part-time pay) that increases monthly spendable balance."
+        },
         "updatedAt": {
           "type": "timestamp",
           "description": "Last modification timestamp."
