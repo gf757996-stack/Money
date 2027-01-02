@@ -1106,7 +1106,7 @@
 
     .flag-pills {
       display: grid;
-      grid-template-columns: 1fr 1fr;
+      grid-template-columns: 1fr;
       gap: 6px;
     }
 
@@ -1409,7 +1409,7 @@
 
     .budget-overview-grid {
       display: grid;
-      grid-template-columns: repeat(3, 1fr);
+      grid-template-columns: repeat(2, 1fr);
       gap: 8px;
       text-align: center;
     }
@@ -1999,7 +1999,6 @@
           <button type="button" class="chip-btn active" data-filter="all">全部</button>
           <button type="button" class="chip-btn" data-filter="month">本月</button>
           <button type="button" class="chip-btn" data-filter="other_unnoted">待補註</button>
-          <button type="button" class="chip-btn" data-filter="special">大額專款</button>
         </div>
         <span class="tx-count-readout" id="tx-count-label">0 筆</span>
       </div>
@@ -2088,7 +2087,6 @@
     <div class="quick-notes-strip" id="quick-notes-strip"></div>
 
     <div class="flag-pills">
-      <button type="button" class="flag-pill" id="flag-special-btn">🎯 大額專款（不計日常）</button>
       <button type="button" class="flag-pill" id="flag-transfer-btn">🔄 增值／轉帳（不計支出）</button>
     </div>
 
@@ -2153,10 +2151,6 @@
   <div class="form-field">
     <label for="cfg-savings"><span>強制儲蓄目標 (HK$)</span><span>收到即先存起</span></label>
     <input type="number" id="cfg-savings" class="dialog-input" min="0" max="10000000" step="50" inputmode="decimal" />
-  </div>
-  <div class="form-field">
-    <label for="cfg-reserve"><span>大額消費專款預留 (HK$)</span><span>應付偶發購物／旅行</span></label>
-    <input type="number" id="cfg-reserve" class="dialog-input" min="0" max="10000000" step="50" inputmode="decimal" />
   </div>
   <div class="form-field">
     <label for="cfg-food"><span>飲食月度參考上限 (HK$)</span><span>建議 $2,100 ($70/日)</span></label>
@@ -2363,7 +2357,7 @@
   const DEFAULT_BUDGET = {
     monthlyIncome: 6000,
     savingsTarget: 1500,
-    specialReserve: 400,
+    specialReserve: 0,
     foodCap: 2100,
     transportCap: 1050
   };
@@ -2459,7 +2453,7 @@
     const payment = String(raw.payment || PAYMENT_METHODS[0]).trim().slice(0, 60) || PAYMENT_METHODS[0];
     const note = String(raw.note ?? '').trim().slice(0, 200);
     const isTransfer = Boolean(raw.isTransfer);
-    const excludeFromBudget = !isTransfer && Boolean(raw.excludeFromBudget);
+    const excludeFromBudget = false;
     return { id, categoryId, merchant, amount, payment, date, note, excludeFromBudget, isTransfer };
   }
 
@@ -2472,14 +2466,14 @@
     return {
       monthlyIncome: clamp(src.monthlyIncome, DEFAULT_BUDGET.monthlyIncome),
       savingsTarget: clamp(src.savingsTarget, DEFAULT_BUDGET.savingsTarget),
-      specialReserve: clamp(src.specialReserve, DEFAULT_BUDGET.specialReserve),
+      specialReserve: 0,
       foodCap: clamp(src.foodCap, DEFAULT_BUDGET.foodCap),
       transportCap: clamp(src.transportCap, DEFAULT_BUDGET.transportCap)
     };
   }
 
   function getSpendableCap(budget) {
-    return Math.max(0, Math.round((budget.monthlyIncome - budget.savingsTarget - budget.specialReserve) * 100) / 100);
+    return Math.max(0, Math.round((budget.monthlyIncome - budget.savingsTarget) * 100) / 100);
   }
 
   function loadPendingOps() {
@@ -2667,7 +2661,6 @@
         const isGeneric = tx.merchant === 'Other' || tx.merchant === '雜項';
         if (!isGeneric || tx.note.trim().length > 0) return false;
       }
-      if (state.homeFilter === 'special' && !tx.excludeFromBudget) return false;
 
       if (q) {
         const catName = (CATEGORIES.find(c => c.id === tx.categoryId)?.name || '').toLowerCase();
@@ -2724,12 +2717,7 @@
 
     metaEl.append(dateSpan, badgeSpan);
 
-    if (tx.excludeFromBudget) {
-      const sp = document.createElement('span');
-      sp.className = 'badge special';
-      sp.textContent = '🎯 大額專款';
-      metaEl.append(sp);
-    } else if (tx.isTransfer) {
+    if (tx.isTransfer) {
       const tr = document.createElement('span');
       tr.className = 'badge transfer';
       tr.textContent = '🔄 轉帳不計支';
@@ -2776,7 +2764,6 @@
 
     let regularMonthSum = 0;
     let regularBeforeTodaySum = 0;
-    let specialMonthSum = 0;
     let transferMonthSum = 0;
     let todayRegularSum = 0;
 
@@ -2784,14 +2771,12 @@
       if (tx.date.startsWith(currentYM)) {
         if (tx.isTransfer) {
           transferMonthSum += tx.amount;
-        } else if (tx.excludeFromBudget) {
-          specialMonthSum += tx.amount;
         } else {
           regularMonthSum += tx.amount;
           if (tx.date < today) regularBeforeTodaySum += tx.amount;
         }
       }
-      if (tx.date === today && !tx.isTransfer && !tx.excludeFromBudget) {
+      if (tx.date === today && !tx.isTransfer) {
         todayRegularSum += tx.amount;
       }
     }
@@ -2802,19 +2787,13 @@
     const daysLeftIncludingToday = Math.max(1, totalDays - now.getDate() + 1);
     const safeDailyToday = Math.max(0, Math.round((spendableCap - regularBeforeTodaySum) / daysLeftIncludingToday));
 
-    document.getElementById('home-month-label').textContent = `${now.getMonth() + 1}月日常支出`;
+    document.getElementById('home-month-label').textContent = `${now.getMonth() + 1}月支出`;
     document.getElementById('month-total').textContent = formatMoney(regularMonthSum);
     document.getElementById('today-total').textContent = formatMoney(todayRegularSum);
     document.getElementById('today-safe-label').textContent = `今日安全額 ${formatMoney(safeDailyToday)}`;
 
     const extraBadgesEl = document.getElementById('month-extra-badges');
     extraBadgesEl.replaceChildren();
-    if (specialMonthSum > 0) {
-      const b = document.createElement('span');
-      b.className = 'mini-tag special';
-      b.textContent = `另大額專款 ${formatMoney(specialMonthSum)}`;
-      extraBadgesEl.append(b);
-    }
     if (transferMonthSum > 0) {
       const b = document.createElement('span');
       b.className = 'mini-tag transfer';
@@ -2825,19 +2804,16 @@
     const remainEl = document.getElementById('budget-remain-text');
     remainEl.classList.remove('warn', 'over');
     if (remainBudget >= 0) {
-      remainEl.textContent = `日常可花餘額 ${formatMoney(remainBudget)}`;
+      remainEl.textContent = `本月可花餘額 ${formatMoney(remainBudget)}`;
       if (spendableCap > 0 && remainBudget / spendableCap < 0.2) {
         remainEl.classList.add('warn');
       }
     } else {
-      remainEl.textContent = `已超日常上限 ${formatMoney(Math.abs(remainBudget))}`;
+      remainEl.textContent = `已超本月上限 ${formatMoney(Math.abs(remainBudget))}`;
       remainEl.classList.add('over');
     }
 
-    const reserveNote = state.budget.specialReserve > 0
-      ? `儲 ${formatMoney(state.budget.savingsTarget)}＋專款 ${formatMoney(state.budget.specialReserve)}`
-      : `強制儲蓄 ${formatMoney(state.budget.savingsTarget)}`;
-    document.getElementById('budget-cap-text').textContent = `上限 ${formatMoney(spendableCap)}（${reserveNote}）`;
+    document.getElementById('budget-cap-text').textContent = `上限 ${formatMoney(spendableCap)}（強制儲蓄 ${formatMoney(state.budget.savingsTarget)}）`;
 
     const prog = document.getElementById('budget-progress');
     const maxCap = spendableCap > 0 ? spendableCap : 1;
@@ -3222,21 +3198,12 @@
   document.getElementById('note-input').addEventListener('input', renderQuickNoteTags);
 
   function renderFlagPills() {
-    const spBtn = document.getElementById('flag-special-btn');
     const trBtn = document.getElementById('flag-transfer-btn');
-    spBtn.classList.toggle('active-special', state.excludeFromBudget);
-    trBtn.classList.toggle('active-transfer', state.isTransfer);
+    if (trBtn) trBtn.classList.toggle('active-transfer', state.isTransfer);
   }
-
-  document.getElementById('flag-special-btn').addEventListener('click', () => {
-    state.excludeFromBudget = !state.excludeFromBudget;
-    if (state.excludeFromBudget) state.isTransfer = false;
-    renderFlagPills();
-  });
 
   document.getElementById('flag-transfer-btn').addEventListener('click', () => {
     state.isTransfer = !state.isTransfer;
-    if (state.isTransfer) state.excludeFromBudget = false;
     renderFlagPills();
   });
 
@@ -3453,7 +3420,7 @@
     const draft = normalizeBudget({
       monthlyIncome: document.getElementById('cfg-income').value,
       savingsTarget: document.getElementById('cfg-savings').value,
-      specialReserve: document.getElementById('cfg-reserve').value,
+      specialReserve: 0,
       foodCap: document.getElementById('cfg-food').value,
       transportCap: document.getElementById('cfg-transport').value
     });
@@ -3461,14 +3428,13 @@
     const daily = Math.round(cap / 30);
     const buffer = Math.max(0, cap - draft.foodCap - draft.transportCap);
     document.getElementById('budget-live-preview').innerHTML =
-      `📌 扣除儲蓄與專款後，每月日常可花上限：<strong>${formatMoney(cap)}</strong>（日均約 <strong>${formatMoney(daily)}</strong>）<br>` +
+      `📌 扣除強制儲蓄後，每月可花上限：<strong>${formatMoney(cap)}</strong>（日均約 <strong>${formatMoney(daily)}</strong>）<br>` +
       `🍜 飲食 ${formatMoney(draft.foodCap)} ＋ 🚇 交通 ${formatMoney(draft.transportCap)} 後，娛樂／彈性緩衝尚有 <strong>${formatMoney(buffer)}</strong>`;
   }
 
   function openBudgetSettings() {
     document.getElementById('cfg-income').value = state.budget.monthlyIncome;
     document.getElementById('cfg-savings').value = state.budget.savingsTarget;
-    document.getElementById('cfg-reserve').value = state.budget.specialReserve;
     document.getElementById('cfg-food').value = state.budget.foodCap;
     document.getElementById('cfg-transport').value = state.budget.transportCap;
     updateBudgetLivePreview();
@@ -3476,7 +3442,7 @@
   }
 
   document.getElementById('open-budget-btn').addEventListener('click', openBudgetSettings);
-  ['cfg-income', 'cfg-savings', 'cfg-reserve', 'cfg-food', 'cfg-transport'].forEach(id => {
+  ['cfg-income', 'cfg-savings', 'cfg-food', 'cfg-transport'].forEach(id => {
     document.getElementById(id).addEventListener('input', updateBudgetLivePreview);
   });
 
@@ -3484,7 +3450,7 @@
     state.budget = normalizeBudget({
       monthlyIncome: document.getElementById('cfg-income').value,
       savingsTarget: document.getElementById('cfg-savings').value,
-      specialReserve: document.getElementById('cfg-reserve').value,
+      specialReserve: 0,
       foodCap: document.getElementById('cfg-food').value,
       transportCap: document.getElementById('cfg-transport').value
     });
@@ -3739,24 +3705,20 @@
         ? 'var(--green)'
         : (projectedSurplus >= 1000 ? 'var(--orange)' : 'var(--danger)');
 
-      // Smart Run-Rate Pace & Insights + Special Reserve Jar
+      // Smart Run-Rate Pace & Insights
       const nowObj = new Date();
       const isCurrentStatsMonth = state.statsYear === nowObj.getFullYear() && state.statsMonth === (nowObj.getMonth() + 1);
       const daysInViewedMonth = getDaysInMonth(state.statsYear, state.statsMonth);
       const daysElapsed = isCurrentStatsMonth ? Math.max(1, nowObj.getDate()) : daysInViewedMonth;
-      const runRateRegular = Math.round((regularSum / daysElapsed) * daysInViewedMonth);
-      const runRateSurplus = Math.round(state.budget.monthlyIncome - runRateRegular - specialSum + ptfssSubsidy);
-
-      const distinctMonthsCount = Math.max(1, new Set(state.txs.filter(t => !t.isTransfer).map(t => t.date.slice(0, 7))).size);
-      const cumulativeSpecialSpent = state.txs.filter(t => !t.isTransfer && t.excludeFromBudget).reduce((s, t) => s + t.amount, 0);
-      const reserveJarBalance = Math.round((state.budget.specialReserve * distinctMonthsCount) - cumulativeSpecialSpent);
+      const runRateTotal = Math.round((grossExpenseSum / daysElapsed) * daysInViewedMonth);
+      const runRateSurplus = Math.round(state.budget.monthlyIncome - runRateTotal + ptfssSubsidy);
 
       const insightItems = [];
-      if (isCurrentStatsMonth && regularSum > 0) {
+      if (isCurrentStatsMonth && grossExpenseSum > 0) {
         const paceStatus = runRateSurplus >= state.budget.savingsTarget
           ? `達標（目標存 ${formatMoney(state.budget.savingsTarget)}）`
           : `較目標少 ${formatMoney(state.budget.savingsTarget - runRateSurplus)}`;
-        insightItems.push(`📈 照首 ${daysElapsed} 日消費速度推算，月底常態支出約 <strong>${formatMoney(runRateRegular)}</strong>，預計結餘 <strong>${formatMoney(runRateSurplus)}</strong>（${paceStatus}）。`);
+        insightItems.push(`📈 照首 ${daysElapsed} 日消費速度推算，月底總支出約 <strong>${formatMoney(runRateTotal)}</strong>，預計結餘 <strong>${formatMoney(runRateSurplus)}</strong>（${paceStatus}）。`);
       }
       if (ranks.length > 0) {
         const [topName, topInfo] = ranks[0];
@@ -3767,10 +3729,6 @@
       if (unnotedOtherCount > 0) {
         insightItems.push(`📝 本月有 <strong>${unnotedOtherCount} 筆</strong>未填備註的「Other／雜項」，回首頁點「待補註」可快速整理。`);
       }
-      if (state.budget.specialReserve > 0) {
-        const jarColor = reserveJarBalance >= 0 ? 'var(--green)' : 'var(--orange)';
-        insightItems.push(`🎯 大額專款儲蓄罐：累計撥備 ${formatMoney(state.budget.specialReserve * distinctMonthsCount)}（${distinctMonthsCount} 個月），已動用 ${formatMoney(cumulativeSpecialSpent)}，淨結餘 <strong style="color:${jarColor};">${formatMoney(reserveJarBalance)}</strong>。`);
-      }
 
       const pendingRecurringCount = loadRecurringTemplates().filter(r => !isRecurringLoggedInMonth(r, getTodayStr(0).slice(0, 7))).length;
       const recBtnText = pendingRecurringCount > 0
@@ -3778,13 +3736,7 @@
         : '🔁 每月固定開支範本（本月已全數入帳）';
 
       container.innerHTML = `
-        <div class="scope-bar">
-          <div class="filter-chips">
-            <button type="button" class="chip-btn ${state.statsScope === 'all' ? 'active' : ''}" data-scope="all">全部支出 ${formatMoney(grossExpenseSum)}</button>
-            <button type="button" class="chip-btn ${state.statsScope === 'regular' ? 'active' : ''}" data-scope="regular">只看常態 ${formatMoney(regularSum)}</button>
-          </div>
-          ${transferSum > 0 ? `<span class="mini-tag transfer">另增值轉帳 ${formatMoney(transferSum)}</span>` : ''}
-        </div>
+        ${transferSum > 0 ? `<div class="scope-bar"><span class="mini-tag transfer">另增值轉帳 ${formatMoney(transferSum)}</span></div>` : ''}
 
         <div class="glass-card stat-card">
           <div class="stat-card-title">
@@ -3793,12 +3745,8 @@
           </div>
           <div class="budget-overview-grid">
             <div class="budget-metric-box">
-              <div class="m-label">常態已花 / 上限</div>
-              <div class="m-val">${formatMoney(Math.round(regularSum))} <span style="font-size:11px;color:var(--text-secondary);">/ ${formatMoney(spendableCap)}</span></div>
-            </div>
-            <div class="budget-metric-box">
-              <div class="m-label">大額專款動用</div>
-              <div class="m-val" style="color:${specialSum > 0 ? '#ff6482' : 'var(--text-secondary)'};">${formatMoney(Math.round(specialSum))}</div>
+              <div class="m-label">本月已花 / 上限</div>
+              <div class="m-val">${formatMoney(Math.round(grossExpenseSum))} <span style="font-size:11px;color:var(--text-secondary);">/ ${formatMoney(spendableCap)}</span></div>
             </div>
             <div class="budget-metric-box">
               <div class="m-label">帳面空餘(連交津)</div>
@@ -3879,15 +3827,9 @@
         dailyMap[t.date].push(t);
       });
 
-      const scopeBarHtml = `
-        <div class="scope-bar">
-          <div class="filter-chips">
-            <button type="button" class="chip-btn ${state.statsScope === 'all' ? 'active' : ''}" data-scope="all">全部支出 ${formatMoney(grossExpenseSum)}</button>
-            <button type="button" class="chip-btn ${state.statsScope === 'regular' ? 'active' : ''}" data-scope="regular">只看常態 ${formatMoney(regularSum)}</button>
-          </div>
-          ${transferSum > 0 ? `<span class="mini-tag transfer">另增值轉帳 ${formatMoney(transferSum)}</span>` : ''}
-        </div>
-      `;
+      const scopeBarHtml = transferSum > 0
+        ? `<div class="scope-bar"><span class="mini-tag transfer">另增值轉帳 ${formatMoney(transferSum)}</span></div>`
+        : '';
 
       const dates = Object.keys(dailyMap).toSorted((a, b) => b.localeCompare(a));
       if (dates.length === 0) {
@@ -3898,10 +3840,9 @@
           const daySum = items.reduce((s, t) => s + t.amount, 0);
           const subHtml = items.map(t => {
             const cat = CATEGORIES.find(c => c.id === t.categoryId) || CATEGORIES[4];
-            const tag = t.excludeFromBudget ? ' 🎯' : '';
             return `
               <div class="daily-sub-row" data-edit-tx="${escapeHtml(t.id)}">
-                <span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${cat.emoji} ${escapeHtml(t.merchant)}${tag} ${t.note ? `<span style="color:var(--text-secondary);">(${escapeHtml(t.note)})</span>` : ''}</span>
+                <span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${cat.emoji} ${escapeHtml(t.merchant)} ${t.note ? `<span style="color:var(--text-secondary);">(${escapeHtml(t.note)})</span>` : ''}</span>
                 <span style="font-variant-numeric:tabular-nums;flex-shrink:0;">${formatMoney(t.amount)} ✎</span>
               </div>
             `;
@@ -4120,7 +4061,7 @@
       showToast('目前沒有任何紀錄可匯出');
       return;
     }
-    const headers = ['日期', '分類', '商戶/公司', '金額(HKD)', '支付方式', '備註', '大額專款', '轉帳不計支', 'ID'];
+    const headers = ['日期', '分類', '商戶/公司', '金額(HKD)', '支付方式', '備註', '轉帳不計支', 'ID'];
     const sorted = state.txs.toSorted((a, b) => b.date.localeCompare(a.date) || Number(b.id) - Number(a.id));
     const rows = sorted.map(t => {
       const cat = CATEGORIES.find(c => c.id === t.categoryId)?.name || '其他';
@@ -4131,7 +4072,6 @@
         t.amount,
         `"${t.payment.replace(/"/g, '""')}"`,
         `"${(t.note || '').replace(/"/g, '""')}"`,
-        t.excludeFromBudget ? '1' : '0',
         t.isTransfer ? '1' : '0',
         `"${t.id.replace(/"/g, '""')}"`
       ].join(',');
@@ -4428,9 +4368,9 @@
       const amount = parseFloat(r[3]);
       const payment = (r[4] || '八達通').trim();
       const note = (r[5] || '').trim();
-      const excludeFromBudget = r[6] === '1' || r[6] === 'true';
-      const isTransfer = r[7] === '1' || r[7] === 'true';
-      const explicitId = (r[8] || '').trim();
+      const hasLegacySpecialCol = r.length >= 9;
+      const isTransfer = hasLegacySpecialCol ? (r[7] === '1' || r[7] === 'true') : (r[6] === '1' || r[6] === 'true');
+      const explicitId = (hasLegacySpecialCol ? (r[8] || '') : (r[7] || '')).trim();
 
       const tx = normalizeTx({
         id: explicitId || `csv_${baseTs}_${i}`,
@@ -4440,7 +4380,7 @@
         amount,
         payment,
         note,
-        excludeFromBudget,
+        excludeFromBudget: false,
         isTransfer
       });
       if (!tx) continue;

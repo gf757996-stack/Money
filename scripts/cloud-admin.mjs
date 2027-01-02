@@ -173,7 +173,7 @@ async function main() {
     const nextBudget = {
       monthlyIncome: clampBudgetNum(payload.monthlyIncome ?? current.monthlyIncome, 6000),
       savingsTarget: clampBudgetNum(payload.savingsTarget ?? current.savingsTarget, 1500),
-      specialReserve: clampBudgetNum(payload.specialReserve ?? current.specialReserve, 400),
+      specialReserve: 0,
       foodCap: clampBudgetNum(payload.foodCap ?? current.foodCap, 2100),
       transportCap: clampBudgetNum(payload.transportCap ?? current.transportCap, 1050),
     };
@@ -314,7 +314,7 @@ async function main() {
     const budget = budgets[0] || {
       monthlyIncome: 6000,
       savingsTarget: 1500,
-      specialReserve: 400,
+      specialReserve: 0,
       foodCap: 2100,
       transportCap: 1050,
     };
@@ -328,8 +328,7 @@ async function main() {
     };
 
     const weekTxs = txs.filter((t) => String(t.date || '') >= startDate && String(t.date || '') <= endDate);
-    let weekRegular = 0;
-    let weekSpecial = 0;
+    let weekTotal = 0;
     let weekTransfer = 0;
     const catTotals = { food: 0, transport: 0, shopping: 0, entertainment: 0, other: 0 };
     const merchantTotals = new Map();
@@ -340,11 +339,7 @@ async function main() {
         weekTransfer += amt;
         continue;
       }
-      if (t.excludeFromBudget) {
-        weekSpecial += amt;
-      } else {
-        weekRegular += amt;
-      }
+      weekTotal += amt;
       const cat = VALID_CATEGORIES.has(t.categoryId) ? t.categoryId : 'other';
       catTotals[cat] = (catTotals[cat] || 0) + amt;
       const m = t.merchant || '雜項';
@@ -355,14 +350,12 @@ async function main() {
     }
 
     const monthTxs = txs.filter((t) => String(t.date || '').startsWith(currentYM));
-    let monthRegular = 0;
-    let monthSpecial = 0;
+    let monthTotal = 0;
     let ptfssEligible = 0;
     for (const t of monthTxs) {
       const amt = Number(t.amount) || 0;
       if (t.isTransfer) continue;
-      if (t.excludeFromBudget) monthSpecial += amt;
-      else monthRegular += amt;
+      monthTotal += amt;
       const mLower = String(t.merchant || '').toLowerCase();
       if (
         t.categoryId === 'transport' &&
@@ -376,9 +369,9 @@ async function main() {
       }
     }
     const ptfssSubsidy = ptfssEligible > 500 ? Math.min(400, Math.round(((ptfssEligible - 500) / 3) * 100) / 100) : 0;
-    const spendableCap = Math.max(0, (budget.monthlyIncome || 6000) - (budget.savingsTarget || 1500) - (budget.specialReserve || 400));
+    const spendableCap = Math.max(0, (budget.monthlyIncome || 6000) - (budget.savingsTarget || 1500));
     const weeklyTarget = Math.round((spendableCap / 4.33) * 100) / 100;
-    const projectedSurplus = Math.round(((budget.monthlyIncome || 6000) - monthRegular - monthSpecial + ptfssSubsidy) * 100) / 100;
+    const projectedSurplus = Math.round(((budget.monthlyIncome || 6000) - monthTotal + ptfssSubsidy) * 100) / 100;
 
     const topMerchants = [...merchantTotals.entries()]
       .sort((a, b) => b[1].sum - a[1].sum)
@@ -389,20 +382,18 @@ async function main() {
       period: { startDate, endDate, days, timezone: 'Asia/Hong_Kong' },
       week: {
         txCount: weekTxs.filter((t) => !t.isTransfer).length,
-        regularTotal: Math.round(weekRegular * 100) / 100,
-        specialTotal: Math.round(weekSpecial * 100) / 100,
+        regularTotal: Math.round(weekTotal * 100) / 100,
         transferTotal: Math.round(weekTransfer * 100) / 100,
-        dailyAvg: Math.round((weekRegular / days) * 100) / 100,
+        dailyAvg: Math.round((weekTotal / days) * 100) / 100,
         weeklyTarget,
         categories: catTotals,
         topMerchants,
       },
       month: {
         ym: currentYM,
-        regularTotal: Math.round(monthRegular * 100) / 100,
-        specialTotal: Math.round(monthSpecial * 100) / 100,
+        regularTotal: Math.round(monthTotal * 100) / 100,
         spendableCap,
-        remainingRegularBudget: Math.round((spendableCap - monthRegular) * 100) / 100,
+        remainingRegularBudget: Math.round((spendableCap - monthTotal) * 100) / 100,
         ptfssEligible: Math.round(ptfssEligible * 100) / 100,
         ptfssSubsidy,
         projectedSurplus,
